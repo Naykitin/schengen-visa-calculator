@@ -2,25 +2,12 @@ import React, { useState, useEffect } from 'react'
 import { Calendar, Check, Compass, Globe, Plane, X } from 'lucide-react'
 import type { Trip } from '../lib/schengen'
 import type { Language, TranslationDictionary } from '../lib/i18n'
-import { EU_COUNTRIES } from '../lib/storage'
+import type { TripPlace } from '../lib/countries'
+import { countryFlag, countryName, sanitizePlaces } from '../lib/countries'
+import { CountrySelect } from './CountrySelect'
 import { triggerHaptic } from '../lib/haptics'
 import { format, parseISO, subDays } from 'date-fns'
 import { getDateLocale } from '../lib/i18n'
-
-// Popular world destinations outside EU for residents
-export const POPULAR_WORLD_DESTINATIONS = [
-  { code: 'GB', name: 'United Kingdom', flag: '🇬🇧' },
-  { code: 'US', name: 'United States', flag: '🇺🇸' },
-  { code: 'CH', name: 'Switzerland', flag: '🇨🇭' },
-  { code: 'NO', name: 'Norway', flag: '🇳🇴' },
-  { code: 'TR', name: 'Turkey', flag: '🇹🇷' },
-  { code: 'AE', name: 'United Arab Emirates', flag: '🇦🇪' },
-  { code: 'GE', name: 'Georgia', flag: '🇬🇪' },
-  { code: 'TH', name: 'Thailand', flag: '🇹🇭' },
-  { code: 'CA', name: 'Canada', flag: '🇨🇦' },
-  { code: 'JP', name: 'Japan', flag: '🇯🇵' },
-  { code: 'OTHER', name: 'Other / Custom destination', flag: '🌍' },
-]
 
 interface StartOngoingTripModalProps {
   isOpen: boolean
@@ -29,7 +16,7 @@ interface StartOngoingTripModalProps {
   lang: Language
   t: TranslationDictionary
   onClose: () => void
-  onStart: (entryDate: string, title: string, notes: string) => void
+  onStart: (entryDate: string, title: string, notes: string, places?: TripPlace[]) => void
 }
 
 export const StartOngoingTripModal: React.FC<StartOngoingTripModalProps> = ({
@@ -44,17 +31,7 @@ export const StartOngoingTripModal: React.FC<StartOngoingTripModalProps> = ({
   const todayStr = new Date().toISOString().slice(0, 10)
   const yesterdayStr = subDays(new Date(), 1).toISOString().slice(0, 10)
 
-  // Filter countries
-  const availableCountries = isResidentMode
-    ? [
-        ...EU_COUNTRIES.filter((c) => c.code !== homeCountryCode),
-        ...POPULAR_WORLD_DESTINATIONS,
-      ]
-    : EU_COUNTRIES // Schengen destinations
-
-  const [selectedCountry, setSelectedCountry] = useState<string>(
-    availableCountries[0]?.name || ''
-  )
+  const [selectedCountry, setSelectedCountry] = useState('')
   const [customTitle, setCustomTitle] = useState('')
   const [entryDate, setEntryDate] = useState(todayStr)
   const [notes, setNotes] = useState('')
@@ -62,7 +39,7 @@ export const StartOngoingTripModal: React.FC<StartOngoingTripModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setEntryDate(todayStr)
-      setSelectedCountry(availableCountries[0]?.name || '')
+      setSelectedCountry('')
       setCustomTitle('')
       setNotes('')
     }
@@ -83,9 +60,11 @@ export const StartOngoingTripModal: React.FC<StartOngoingTripModalProps> = ({
     e.preventDefault()
     if (!entryDate) return
 
-    const finalTitle = customTitle.trim() || selectedCountry
+    const finalTitle =
+      customTitle.trim() ||
+      (selectedCountry ? `${countryFlag(selectedCountry)} ${countryName(selectedCountry, lang)}` : '')
     triggerHaptic('success')
-    onStart(entryDate, finalTitle, notes.trim())
+    onStart(entryDate, finalTitle, notes.trim(), sanitizePlaces([{ country: selectedCountry }]))
     onClose()
   }
 
@@ -127,17 +106,14 @@ export const StartOngoingTripModal: React.FC<StartOngoingTripModalProps> = ({
               <Globe className="w-3.5 h-3.5 text-blue-400" />
               <span>{t.destinationCountryLabel}</span>
             </label>
-            <select
+            <CountrySelect
               value={selectedCountry}
-              onChange={(e) => setSelectedCountry(e.target.value)}
-              className="w-full h-11 bg-slate-950 border border-slate-700 rounded-xl px-3 text-sm text-slate-100 focus:outline-none focus:border-blue-500 transition-colors cursor-pointer"
-            >
-              {availableCountries.map((c) => (
-                <option key={c.code} value={`${c.flag} ${c.name}`}>
-                  {c.flag} {c.name}
-                </option>
-              ))}
-            </select>
+              lang={lang}
+              t={t}
+              schengenOnly={!isResidentMode}
+              excludeCode={isResidentMode ? homeCountryCode : undefined}
+              onChange={setSelectedCountry}
+            />
           </div>
 
           {/* Optional custom city / title */}

@@ -25,6 +25,7 @@ An open-source, privacy-first web application and PWA by [@Naykitin](https://git
   - Active presence status ("Currently in Schengen" / "Outside Schengen" / "Currently Abroad").
   - Visual 90-day quota and 183-day tax milestone progress bars.
   - Day recovery timeline (dates when older trips drop out of the 180-day window and restore allowance).
+- **Trip Places:** Optionally record the countries and cities of each trip. Trips saved without places keep working unchanged.
 - **Smart Trip Planner:**
   - *“When can I travel for N days?”* — Automatically discovers the earliest legal entry date for your desired trip length.
   - *“Check trip dates”* — Validates proposed future trips and flags exact overstay dates if a limit is exceeded.

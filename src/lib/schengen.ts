@@ -12,12 +12,15 @@ import {
   subDays,
 } from 'date-fns'
 
+import type { TripPlace } from './countries'
+
 export interface Trip {
   id: string
   entryDate: string // YYYY-MM-DD
   exitDate: string // YYYY-MM-DD
   title?: string
   notes?: string
+  places?: TripPlace[] // Countries and cities visited; informational, never affects day counting
   isPlanned?: boolean // Planned future trips vs actual past trips
   ongoing?: boolean // Currently abroad / currently in Schengen (open-ended stay)
 }

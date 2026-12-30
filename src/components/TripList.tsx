@@ -2,6 +2,7 @@ import React from 'react'
 import {
   CalendarDays,
   Edit2,
+  MapPin,
   Plane,
   Plus,
   Trash2,
@@ -11,6 +12,7 @@ import type { Trip } from '../lib/schengen'
 import type { Language, TranslationDictionary } from '../lib/i18n'
 import { getDateLocale } from '../lib/i18n'
 import { getTripDuration } from '../lib/schengen'
+import { formatPlaces } from '../lib/countries'
 import { format, parseISO } from 'date-fns'
 
 interface TripListProps {
@@ -105,6 +107,7 @@ export const TripList: React.FC<TripListProps> = ({
           const formattedExit = trip.ongoing
             ? t.presentDate
             : format(parseISO(trip.exitDate), 'd MMM yyyy', { locale: dateLocale })
+          const placesText = formatPlaces(trip.places, lang)
           const isSingleDay = !trip.ongoing && trip.entryDate === trip.exitDate
 
           return (
@@ -157,6 +160,13 @@ export const TripList: React.FC<TripListProps> = ({
                         {isSingleDay ? formattedEntry : `${formattedEntry} — ${formattedExit}`}
                       </span>
                     </div>
+
+                    {placesText && (
+                      <div className="flex items-start gap-2 text-xs text-slate-300 mt-1">
+                        <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5" />
+                        <span className="break-words min-w-0">{placesText}</span>
+                      </div>
+                    )}
 
                     {trip.notes && (
                       <p className="text-[11px] text-slate-400 mt-1 line-clamp-1 italic">

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import type { SchengenSummary, Trip } from '../lib/schengen'
 import { getTripDuration } from '../lib/schengen'
+import type { TripPlace } from '../lib/countries'
 import type { Language, TranslationDictionary } from '../lib/i18n'
 import { getDateLocale } from '../lib/i18n'
 import type { Profile } from '../lib/storage'
@@ -33,7 +34,7 @@ interface StatusCardProps {
   onResetReferenceDate: () => void
   onToggleProfileMode?: () => void
   onUpdateCountry?: (countryCode: string) => void
-  onStartOngoingTrip?: (entryDate: string, title: string, notes: string) => void
+  onStartOngoingTrip?: (entryDate: string, title: string, notes: string, places?: TripPlace[]) => void
   onEndOngoingTrip?: (tripId: string, returnDate?: string) => void
   onEditTrip?: (trip: Trip) => void
 }
@@ -369,7 +370,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({
           lang={lang}
           t={t}
           onClose={() => setIsStartOngoingModalOpen(false)}
-          onStart={(entryDate, title, notes) => onStartOngoingTrip?.(entryDate, title, notes)}
+          onStart={(entryDate, title, notes, places) => onStartOngoingTrip?.(entryDate, title, notes, places)}
         />
 
         <PickReturnDateModal
@@ -660,7 +661,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({
         lang={lang}
         t={t}
         onClose={() => setIsStartOngoingModalOpen(false)}
-        onStart={(entryDate, title, notes) => onStartOngoingTrip?.(entryDate, title, notes)}
+        onStart={(entryDate, title, notes, places) => onStartOngoingTrip?.(entryDate, title, notes, places)}
       />
 
       <PickReturnDateModal

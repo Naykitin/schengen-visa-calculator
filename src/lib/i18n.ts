@@ -183,6 +183,13 @@ export interface TranslationDictionary {
   modalEditTripTitle: string
   entryDateLabel: string
   exitDateLabel: string
+  placesLabel: string
+  countryNotSelected: string
+  cityPlaceholder: string
+  addPlaceBtn: string
+  removePlaceBtn: string
+  schengenCountriesGroup: string
+  otherCountriesGroup: string
   titleLabel: string
   titlePlaceholder: string
   notesLabel: string
@@ -417,6 +424,13 @@ export const translations: Record<Language, TranslationDictionary> = {
     modalEditTripTitle: 'Edit Trip',
     entryDateLabel: 'Entry Date (First Day in Schengen)',
     exitDateLabel: 'Exit Date (Last Day in Schengen)',
+    placesLabel: 'Countries and cities (optional)',
+    countryNotSelected: 'Country not selected',
+    cityPlaceholder: 'City',
+    addPlaceBtn: 'Add another place',
+    removePlaceBtn: 'Remove place',
+    schengenCountriesGroup: 'Schengen countries',
+    otherCountriesGroup: 'Other countries',
     titleLabel: 'Trip Title (Optional)',
     titlePlaceholder: 'e.g. Rome Vacation, Business in Berlin',
     notesLabel: 'Notes (Optional)',
@@ -652,6 +666,13 @@ export const translations: Record<Language, TranslationDictionary> = {
     modalEditTripTitle: 'Reise bearbeiten',
     entryDateLabel: 'Einreisedatum (Erster Tag im Schengen-Raum)',
     exitDateLabel: 'Ausreisedatum (Letzter Tag im Schengen-Raum)',
+    placesLabel: 'Länder und Städte (optional)',
+    countryNotSelected: 'Kein Land ausgewählt',
+    cityPlaceholder: 'Stadt',
+    addPlaceBtn: 'Weiteren Ort hinzufügen',
+    removePlaceBtn: 'Ort entfernen',
+    schengenCountriesGroup: 'Schengen-Länder',
+    otherCountriesGroup: 'Andere Länder',
     titleLabel: 'Reisebezeichnung (Optional)',
     titlePlaceholder: 'z.B. Rom Urlaub, Geschäftstermin Berlin',
     notesLabel: 'Notizen (Optional)',
@@ -887,6 +908,13 @@ export const translations: Record<Language, TranslationDictionary> = {
     modalEditTripTitle: 'Modifier le séjour',
     entryDateLabel: 'Date d\'entrée (Premier jour dans Schengen)',
     exitDateLabel: 'Date de sortie (Dernier jour dans Schengen)',
+    placesLabel: 'Pays et villes (facultatif)',
+    countryNotSelected: 'Aucun pays sélectionné',
+    cityPlaceholder: 'Ville',
+    addPlaceBtn: 'Ajouter un autre lieu',
+    removePlaceBtn: 'Supprimer le lieu',
+    schengenCountriesGroup: 'Pays Schengen',
+    otherCountriesGroup: 'Autres pays',
     titleLabel: 'Titre du séjour (Optionnel)',
     titlePlaceholder: 'ex. Vacances à Rome, Conférence à Berlin',
     notesLabel: 'Notes (Optionnel)',
@@ -1122,6 +1150,13 @@ export const translations: Record<Language, TranslationDictionary> = {
     modalEditTripTitle: 'Edytuj wyjazd',
     entryDateLabel: 'Data wjazdu (Pierwszy dzień w Schengen)',
     exitDateLabel: 'Data wyjazdu (Ostatni dzień w Schengen)',
+    placesLabel: 'Kraje i miasta (opcjonalnie)',
+    countryNotSelected: 'Nie wybrano kraju',
+    cityPlaceholder: 'Miasto',
+    addPlaceBtn: 'Dodaj kolejne miejsce',
+    removePlaceBtn: 'Usuń miejsce',
+    schengenCountriesGroup: 'Kraje Schengen',
+    otherCountriesGroup: 'Inne kraje',
     titleLabel: 'Nazwa podróży (Opcjonalnie)',
     titlePlaceholder: 'np. Urlop w Rzymie, Konferencja w Berlinie',
     notesLabel: 'Notatki (Opcjonalnie)',
@@ -1357,6 +1392,13 @@ export const translations: Record<Language, TranslationDictionary> = {
     modalEditTripTitle: 'Редагувати поїздку',
     entryDateLabel: 'Дата вʼїзду (перший день у Шенгені)',
     exitDateLabel: 'Дата виїзду (останній день у Шенгені)',
+    placesLabel: 'Країни та міста (необовʼязково)',
+    countryNotSelected: 'Країну не вибрано',
+    cityPlaceholder: 'Місто',
+    addPlaceBtn: 'Додати ще місце',
+    removePlaceBtn: 'Прибрати місце',
+    schengenCountriesGroup: 'Країни Шенгену',
+    otherCountriesGroup: 'Інші країни',
     titleLabel: 'Назва поїздки (необовʼязково)',
     titlePlaceholder: 'Наприклад: Відпустка в Римі, Конференція в Берліні',
     notesLabel: 'Нотатки (необовʼязково)',

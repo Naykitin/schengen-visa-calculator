@@ -1,5 +1,6 @@
 import { get, set } from 'idb-keyval'
 import type { Trip } from './schengen'
+import { sanitizePlaces } from './countries'
 import { isValidDateString, safeJsonParse, sanitizeString } from './sanitize'
 
 export type ProfileMode = 'schengen' | 'eu_resident'
@@ -291,6 +292,7 @@ export function sanitizeTripsList(rawList: any[]): Trip[] {
         exitDate: exitDate,
         title: item.title ? sanitizeString(item.title, 80) : undefined,
         notes: item.notes ? sanitizeString(item.notes, 200) : undefined,
+        places: sanitizePlaces(item.places),
         isPlanned: Boolean(item.isPlanned),
         ongoing: isOngoing,
       })

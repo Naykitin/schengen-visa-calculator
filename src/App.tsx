@@ -12,6 +12,7 @@ import { TripList } from './components/TripList'
 import { PlannerView } from './components/PlannerView'
 import { CalendarView } from './components/CalendarView'
 import type { Trip } from './lib/schengen'
+import type { TripPlace } from './lib/countries'
 import type { Language } from './lib/i18n'
 import { translations } from './lib/i18n'
 import {
@@ -376,7 +377,7 @@ export function App() {
     setIsTripModalOpen(true)
   }
 
-  const handleStartOngoingTrip = (entryDate: string, title: string, notes: string) => {
+  const handleStartOngoingTrip = (entryDate: string, title: string, notes: string, places?: TripPlace[]) => {
     triggerHaptic('success')
     const todayStr = toDateString(new Date())
     const effectiveExit = entryDate > todayStr ? entryDate : todayStr
@@ -387,6 +388,7 @@ export function App() {
       exitDate: effectiveExit,
       title: title || undefined,
       notes: notes || undefined,
+      places,
       isPlanned: false,
       ongoing: true,
     }
@@ -446,6 +448,10 @@ export function App() {
         entryDate: toDateString(trip1Start),
         exitDate: toDateString(trip1End),
         title: lang === 'uk' ? 'Італія (Рим, Флоренція)' : 'Italy (Rome, Florence)',
+        places: [
+          { country: 'IT', city: lang === 'uk' ? 'Рим' : 'Rome' },
+          { country: 'IT', city: lang === 'uk' ? 'Флоренція' : 'Florence' },
+        ],
         notes: lang === 'uk' ? 'Відпустка 15 днів' : 'Vacation 15 days',
         isPlanned: false,
       },
@@ -454,6 +460,7 @@ export function App() {
         entryDate: toDateString(trip2Start),
         exitDate: toDateString(trip2End),
         title: lang === 'uk' ? 'Німеччина (Берлін)' : 'Germany (Berlin)',
+        places: [{ country: 'DE', city: lang === 'uk' ? 'Берлін' : 'Berlin' }],
         notes: lang === 'uk' ? 'Конференція 21 день' : 'Conference & stay 21 days',
         isPlanned: false,
       },

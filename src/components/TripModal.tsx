@@ -1,9 +1,14 @@
 import React, { useState, useEffect, useMemo } from 'react'
-import { AlertCircle, AlertTriangle, Check, Clock, Plane, RefreshCw, X } from 'lucide-react'
+import { AlertCircle, AlertTriangle, Check, Clock, MapPin, Plane, Plus, RefreshCw, X } from 'lucide-react'
 import type { Trip } from '../lib/schengen'
 import type { Language, TranslationDictionary } from '../lib/i18n'
 import { getTripDuration, simulateTrip } from '../lib/schengen'
 import { triggerHaptic } from '../lib/haptics'
+import type { TripPlace } from '../lib/countries'
+import { MAX_TRIP_PLACES, sanitizePlaces } from '../lib/countries'
+import { CountrySelect } from './CountrySelect'
+
+const EMPTY_PLACE: TripPlace = { country: '', city: '' }
 
 interface TripModalProps {
   isOpen: boolean
@@ -32,6 +37,7 @@ export const TripModal: React.FC<TripModalProps> = ({
   const [exitDate, setExitDate] = useState('')
   const [title, setTitle] = useState('')
   const [notes, setNotes] = useState('')
+  const [places, setPlaces] = useState<TripPlace[]>([EMPTY_PLACE])
   const [isPlanned, setIsPlanned] = useState(false)
   const [isOngoing, setIsOngoing] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -46,6 +52,7 @@ export const TripModal: React.FC<TripModalProps> = ({
       setExitDate(initialTrip.exitDate)
       setTitle(initialTrip.title || '')
       setNotes(initialTrip.notes || '')
+      setPlaces(initialTrip.places?.length ? initialTrip.places : [EMPTY_PLACE])
       setIsPlanned(Boolean(initialTrip.isPlanned))
       setIsOngoing(Boolean(initialTrip.ongoing))
     } else {
@@ -54,6 +61,7 @@ export const TripModal: React.FC<TripModalProps> = ({
       setExitDate(today)
       setTitle('')
       setNotes('')
+      setPlaces([EMPTY_PLACE])
       setIsPlanned(false)
       setIsOngoing(false)
     }
@@ -88,6 +96,9 @@ export const TripModal: React.FC<TripModalProps> = ({
 
   if (!isOpen) return null
 
+  const updatePlace = (index: number, changes: Partial<TripPlace>) =>
+    setPlaces((prev) => prev.map((p, i) => (i === index ? { ...p, ...changes } : p)))
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
 
@@ -110,6 +121,7 @@ export const TripModal: React.FC<TripModalProps> = ({
       exitDate: effectiveExit,
       title: title.trim() || undefined,
       notes: notes.trim() || undefined,
+      places: sanitizePlaces(places),
       isPlanned: isOngoing ? false : isPlanned,
       ongoing: isOngoing,
     }
@@ -313,6 +325,60 @@ export const TripModal: React.FC<TripModalProps> = ({
               )}
             </div>
           )}
+
+          {/* Countries & cities */}
+          <fieldset className="min-w-0">
+            <legend className="text-xs font-semibold text-slate-300 mb-1.5 flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+              {t.placesLabel}
+            </legend>
+            <div className="space-y-2">
+              {places.map((place, index) => (
+                <div key={index} className="flex items-center gap-2">
+                  <div className="flex-1 min-w-0 grid grid-cols-2 gap-2">
+                    <CountrySelect
+                      value={place.country}
+                      lang={lang}
+                      t={t}
+                      schengenOnly={!isResidentMode}
+                      onChange={(country) => updatePlace(index, { country })}
+                    />
+                    <input
+                      type="text"
+                      maxLength={60}
+                      disabled={!place.country}
+                      placeholder={t.cityPlaceholder}
+                      aria-label={t.cityPlaceholder}
+                      value={place.city || ''}
+                      onChange={(e) => updatePlace(index, { city: e.target.value })}
+                      className="w-full min-w-0 h-11 bg-slate-950 border border-slate-700 rounded-xl px-3 text-base sm:text-sm text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-blue-500 transition-colors disabled:opacity-50"
+                    />
+                  </div>
+                  {places.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setPlaces((prev) => prev.filter((_, i) => i !== index))}
+                      aria-label={t.removePlaceBtn}
+                      title={t.removePlaceBtn}
+                      className="w-9 h-11 flex items-center justify-center text-slate-400 hover:text-rose-400 rounded-xl hover:bg-slate-800 transition-colors shrink-0"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+            {places.length < MAX_TRIP_PLACES && places[places.length - 1].country && (
+              <button
+                type="button"
+                onClick={() => setPlaces((prev) => [...prev, { country: prev[prev.length - 1].country, city: '' }])}
+                className="mt-1 min-h-[44px] flex items-center gap-1.5 text-xs font-semibold text-blue-400 hover:text-blue-300 transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                {t.addPlaceBtn}
+              </button>
+            )}
+          </fieldset>
 
           {/* Title */}
           <div>
