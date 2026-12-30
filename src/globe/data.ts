@@ -1,5 +1,5 @@
 import type { TripPlace } from '../lib/countries'
-import { SCHENGEN_CODES, WORLD_CODES, countryName, isCountryCode, sanitizePlaces } from '../lib/countries'
+import { SCHENGEN_CODES, WORLD_CODES, awayPlaces, countryName, isCountryCode, sanitizePlaces } from '../lib/countries'
 import type { Language } from '../lib/i18n'
 import type { Trip } from '../lib/schengen'
 import { buildSchengenDaysMap, fromDateString, toDateString } from '../lib/schengen'
@@ -30,6 +30,7 @@ export interface Stop {
   lat: number
   lon: number
   planned: boolean
+  start?: boolean // The plane takes off here; there is no flight from the previous stop
 }
 
 const MAX_STOPS = 15
@@ -123,31 +124,32 @@ export function locatePlace(place: TripPlace, { world, cities }: MapData): { lat
   return country ? { lat: country[1], lon: country[2] } : null
 }
 
-/** Route through trip places by date. Residents fly from home and back; visitors have no known home */
-export function buildStops(
-  trips: Trip[],
-  data: MapData,
-  today: string,
-  lang: Language,
-  homeCountry?: string
-): Stop[] {
+/**
+ * Route through trip places by date. With a known home every trip takes off from it, and the way back is
+ * not drawn. Without one, trips are joined into a single line.
+ */
+export function buildStops(trips: Trip[], data: MapData, today: string, lang: Language, home?: TripPlace): Stop[] {
   const toStop = (place: TripPlace, planned: boolean): Stop | null => {
     const point = locatePlace(place, data)
     return point && { ...point, label: place.city || countryName(place.country, lang), planned }
   }
-  const stops: Stop[] = []
-  const push = (stop: Stop | null) => {
-    const last = stops[stops.length - 1]
-    if (stop && !(last && last.lat === stop.lat && last.lon === stop.lon)) stops.push(stop)
-  }
+  const homeStop = home && toStop(home, false)
   const sorted = trips.filter((t) => t.places?.length).sort((a, b) => a.entryDate.localeCompare(b.entryDate))
+  let stops: Stop[] = []
   for (const trip of sorted) {
     const planned = Boolean(trip.isPlanned) || trip.entryDate > today
-    if (homeCountry) push(toStop({ country: homeCountry }, planned))
-    trip.places?.forEach((place) => push(toStop(place, planned)))
-    if (homeCountry && !trip.ongoing) push(toStop({ country: homeCountry }, planned))
+    if (homeStop) stops.push({ ...homeStop, start: true })
+    for (const place of awayPlaces(trip.places, home)) {
+      const stop = toStop(place, planned)
+      const last = stops[stops.length - 1]
+      if (stop && !(last && last.lat === stop.lat && last.lon === stop.lon)) stops.push(stop)
+    }
   }
-  return stops.slice(-MAX_STOPS)
+  // A take-off with no flight after it: the trip stayed at home
+  stops = stops.filter((stop, i) => !stop.start || (stops[i + 1] && !stops[i + 1].start))
+  if (stops.length <= MAX_STOPS) return stops
+  const recent = stops.slice(-MAX_STOPS)
+  return homeStop ? recent.slice(recent.findIndex((stop) => stop.start)) : recent
 }
 
 export function buildKinds(
@@ -162,8 +164,9 @@ export function buildKinds(
   for (const country of buildVisited(trips, view === 'visited' ? marks : undefined, today)) kinds[country.code] = 'visited'
   if (homeCountry) kinds[homeCountry] = 'home'
   if (view === 'trips') {
-    const now = trips.find((trip) => trip.ongoing && trip.entryDate <= today)?.places?.at(-1)
-    if (now) kinds[now.country] = 'current'
+    const now = trips.find((trip) => trip.ongoing && trip.entryDate <= today)
+    const place = now && awayPlaces(now.places, homeCountry ? { country: homeCountry } : undefined).at(-1)
+    if (place) kinds[place.country] = 'current'
   }
   return kinds
 }

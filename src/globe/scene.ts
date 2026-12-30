@@ -48,6 +48,7 @@ const onSphere = (lat: number, lon: number, r = 1) =>
     r * Math.sin(lat * RAD),
     r * Math.cos(lat * RAD) * Math.cos(lon * RAD)
   )
+const samePoint = (a?: Stop, b?: Stop) => Boolean(a && b && a.lat === b.lat && a.lon === b.lon)
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 const shortest = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180
 
@@ -288,8 +289,8 @@ export function createGlobe(
   const park = () => {
     playing = false
     if (legs.length) {
-      const last = stops.map((s) => s.planned).lastIndexOf(false)
-      if (last > 0) setLeg(last - 1, 1)
+      const last = legs.map((leg) => leg.to.planned).lastIndexOf(false)
+      if (last >= 0) setLeg(last, 1)
       else setLeg(0, 0)
     }
     callbacks.onPlaying(false)
@@ -460,18 +461,18 @@ export function createGlobe(
     const pulse = (time * 0.6) % 1
     let targetLabel: { x: number; y: number } | null = null
     // The destination goes first: a label that would cover it is hidden
-    for (const pin of [...pins].sort((a, b) => Number(b.stop === leg?.to) - Number(a.stop === leg?.to))) {
-      const isTarget = playing && pin.stop === leg?.to
+    for (const pin of [...pins].sort((a, b) => Number(samePoint(b.stop, leg?.to)) - Number(samePoint(a.stop, leg?.to)))) {
+      const isTarget = playing && samePoint(pin.stop, leg?.to)
       pin.ring.scale.setScalar(0.012 + (isTarget ? pulse : 0.35) * 0.04)
       pin.ring.material.opacity = isTarget ? 1 - pulse : 0.5
       pin.group.getWorldPosition(projected)
       const facing = projected.z > 1 / camera.position.z + 0.05
-      const show = facing && (pins.length === 1 || pin.stop === leg?.to || (playing && pin.stop === leg?.from))
+      const show = facing && (pins.length === 1 || samePoint(pin.stop, leg?.to) || (playing && samePoint(pin.stop, leg?.from)))
       projected.project(camera)
       const x = ((projected.x + 1) / 2) * width
       const y = ((1 - projected.y) / 2) * height
       const covers = targetLabel && Math.abs(targetLabel.x - x) < 90 && Math.abs(targetLabel.y - y) < 22
-      if (show && pin.stop === leg?.to) targetLabel = { x, y }
+      if (show && samePoint(pin.stop, leg?.to)) targetLabel = { x, y }
       pin.label.style.opacity = show && !covers ? '1' : '0'
       pin.label.style.transform = `translate(${x > width - 120 ? `calc(${x - 12}px - 100%)` : `${x + 12}px`}, ${y - 12}px)`
     }
@@ -604,15 +605,15 @@ export function createGlobe(
     },
     setStops(next) {
       const firstRoute = stops.length === 0
-      const same = (a?: Stop, b?: Stop) => a && b && a.lat === b.lat && a.lon === b.lon && a.planned === b.planned && a.label === b.label
+      const same = (a?: Stop, b?: Stop) => a && b && a.lat === b.lat && a.lon === b.lon && a.planned === b.planned && a.label === b.label && a.start === b.start
       const firstNew = next.findIndex((stop, i) => !same(stop, stops[i]))
       release(route)
       route.clear()
       pins.forEach((pin) => pin.label.remove())
       stops = next
 
-      legs = next.slice(1).map((to, i) => {
-        const from = next[i]
+      const pairs = next.flatMap((to, i) => (i && !to.start ? [{ from: next[i - 1], to, index: i }] : []))
+      legs = pairs.map(({ from, to }) => {
         const curve = new FlightCurve(from, to)
         const material = new THREE.ShaderMaterial({
           transparent: true,
@@ -627,7 +628,8 @@ export function createGlobe(
         route.add(mesh)
         return { from, to, curve, mesh, seconds: 2.2 + curve.angle * 4 }
       })
-      pins = next.map((stop) => {
+      const pinned = next.filter((stop, i) => next.findIndex((other) => samePoint(stop, other)) === i)
+      pins = pinned.map((stop) => {
         const color = stop.planned ? SKY : RED
         const group = new THREE.Group()
         const normal = onSphere(stop.lat, stop.lon)
@@ -652,8 +654,12 @@ export function createGlobe(
         park()
         const last = next[next.length - 1]
         if (last) goTo(last.lat * 0.6 + 17, last.lon)
-      } else if (firstRoute) fly(0, legs.length - 1)
-      else if (firstNew > 0) fly(firstNew - 1, firstNew - 1)
+      } else if (firstRoute || firstNew === 0) fly(0, legs.length - 1)
+      else if (firstNew > 0) {
+        const leg = pairs.findIndex((pair) => pair.index >= firstNew)
+        if (leg >= 0) fly(leg, leg)
+        else park()
+      }
       else park()
     },
     setRing(days) {

@@ -46,8 +46,9 @@ describe('Trip places', () => {
     const data: AppStorageData = {
       version: '2.1',
       activeProfileId: 'p',
-      profiles: [{ id: 'p', name: 'Me', color: 'blue', trips: [{ ...trip, places }] }],
+      profiles: [{ id: 'p', name: 'Me', color: 'blue', home: { country: 'ES', city: 'Alicante' }, trips: [{ ...trip, places }] }],
     }
+    expect(parseBackupJson(JSON.stringify(data), data).profiles[0].home).toEqual(data.profiles[0].home)
     expect(parseBackupJson(JSON.stringify(data), data).profiles[0].trips[0].places).toEqual(places)
   })
 

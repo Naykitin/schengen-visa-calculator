@@ -12,7 +12,8 @@ import type { Trip } from '../lib/schengen'
 import type { Language, TranslationDictionary } from '../lib/i18n'
 import { getDateLocale } from '../lib/i18n'
 import { getTripDuration } from '../lib/schengen'
-import { formatPlaces } from '../lib/countries'
+import type { TripPlace } from '../lib/countries'
+import { awayPlaces, formatPlaces } from '../lib/countries'
 import { format, parseISO } from 'date-fns'
 
 interface TripListProps {
@@ -20,6 +21,7 @@ interface TripListProps {
   lang: Language
   t: TranslationDictionary
   isResidentMode?: boolean
+  home?: TripPlace
   countryName?: string
   onAddTrip: () => void
   onEditTrip: (trip: Trip) => void
@@ -33,6 +35,7 @@ export const TripList: React.FC<TripListProps> = ({
   lang,
   t,
   isResidentMode = false,
+  home,
   countryName = 'Spain',
   onAddTrip,
   onEditTrip,
@@ -107,7 +110,7 @@ export const TripList: React.FC<TripListProps> = ({
           const formattedExit = trip.ongoing
             ? t.presentDate
             : format(parseISO(trip.exitDate), 'd MMM yyyy', { locale: dateLocale })
-          const placesText = formatPlaces(trip.places, lang)
+          const placesText = formatPlaces(awayPlaces(trip.places, home), lang)
           const isSingleDay = !trip.ongoing && trip.entryDate === trip.exitDate
 
           return (
@@ -210,7 +213,7 @@ export const TripList: React.FC<TripListProps> = ({
                   onClick={() => onEndOngoingTrip(trip.id)}
                   className="mt-3 w-full min-h-[44px] flex items-center justify-center bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold px-3 rounded-xl active:scale-95 transition-all"
                 >
-                  {isResidentMode ? t.returnedTodayBtn : t.departedSchengenTodayBtn}
+                  {home ? t.returnedTodayBtn : t.departedSchengenTodayBtn}
                 </button>
               )}
             </div>

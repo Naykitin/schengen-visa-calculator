@@ -261,6 +261,8 @@ export function App() {
   const isResidentMode = activeProfile.mode === 'eu_resident'
   const countryObj = EU_COUNTRIES.find((c) => c.code === (activeProfile.country || 'ES')) || EU_COUNTRIES[0]
 
+  const home: TripPlace | undefined = isResidentMode ? { country: countryObj.code } : activeProfile.home
+
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -379,8 +381,9 @@ export function App() {
     })
   }
 
-  const handleSaveTrip = (trip: Trip) => {
+  const handleSaveTrip = (trip: Trip, nextHome?: TripPlace | null) => {
     triggerHaptic('medium')
+    if (nextHome !== undefined) handleUpdateProfile(activeProfile.id, { home: nextHome ?? undefined })
     updateCurrentProfileTrips((trips) => {
       const exists = trips.some((t) => t.id === trip.id)
       if (exists) {
@@ -540,7 +543,9 @@ export function App() {
                 trips={currentTrips}
                 marks={activeProfile.visited}
                 referenceDate={referenceDate}
-                homeCountry={isResidentMode ? countryObj.code : undefined}
+                isResident={isResidentMode}
+                home={home}
+                onSetHome={(next) => handleUpdateProfile(activeProfile.id, { home: next })}
                 lang={lang}
                 t={t}
                 onChangeMarks={handleChangeVisited}
@@ -646,6 +651,7 @@ export function App() {
                 t={t}
                 isResidentMode={isResidentMode}
                 countryName={countryObj.name}
+                home={home}
                 onAddTrip={handleAddTrip}
                 onEditTrip={handleEditTrip}
                 onDeleteTrip={handleDeleteTrip}
@@ -756,6 +762,7 @@ export function App() {
             t={t}
             isResidentMode={isResidentMode}
             countryName={countryObj.name}
+            home={home}
             onClose={() => {
               setIsTripModalOpen(false)
               setEditingTrip(null)

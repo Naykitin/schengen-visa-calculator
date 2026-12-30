@@ -52,6 +52,7 @@ export interface Profile {
   taxTargetDays?: number // Default: 183 days
   customAbsenceLimit?: number // Default: 182 days
   trips: Trip[]
+  home?: TripPlace // Where trips start from in visitor mode; resident mode uses `country`
   visited?: TripPlace[] // Places marked by hand without dates; never affect day counting
 }
 
@@ -253,6 +254,7 @@ export function parseBackupJson(jsonContent: string, currentData: AppStorageData
           taxTargetDays,
           customAbsenceLimit,
           trips: sanitizeTripsList(p.trips),
+          home: sanitizePlaces([p.home])?.[0],
           visited: sanitizePlaces(p.visited, MAX_VISITED),
         })
       }

@@ -477,7 +477,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({
                 onClick={() => onEndOngoingTrip?.(ongoingTrip.id)}
                 className="flex-1 sm:flex-none xl:flex-1 flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-lg shadow-blue-600/30 active:scale-95 transition-all"
               >
-                {t.departedSchengenTodayBtn}
+                {activeProfile.home ? t.returnedTodayBtn : t.departedSchengenTodayBtn}
               </button>
               <button
                 type="button"
@@ -567,7 +567,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({
           <div className="text-[11px] text-slate-400">
             {summary.currentlyInSchengen ? (
               <span className="text-emerald-400 font-medium">
-                {t.continuousStayRemaining(summary.maxContinuousStayRemaining)}
+                {t.continuousStayRemaining(Math.max(0, summary.maxContinuousStayRemaining - 1)) /* the total includes today */}
               </span>
             ) : summary.daysRemainingToday > 0 ? (
               <span>{t.canEnterConsecutively(summary.maxContinuousStayRemaining)}</span>

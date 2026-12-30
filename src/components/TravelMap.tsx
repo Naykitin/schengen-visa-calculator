@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MapPin, Minus, Pause, Play, Plus, X } from 'lucide-react'
 import type { TripPlace } from '../lib/countries'
-import { SCHENGEN_CODES, countryName, formatPlaces, isCountryCode } from '../lib/countries'
+import { SCHENGEN_CODES, awayPlaces, countryName, formatPlaces, isCountryCode, suggestHome } from '../lib/countries'
 import type { Language, TranslationDictionary } from '../lib/i18n'
 import type { Trip } from '../lib/schengen'
 import { toDateString } from '../lib/schengen'
@@ -14,6 +14,7 @@ import { FlatMap } from '../globe/FlatMap'
 
 type MapMode = '3d' | '2d'
 const MODE_KEY = 'naymad_map_mode'
+const HOME_DECLINED_KEY = 'naymad_home_declined'
 
 function initialMode(): MapMode {
   const saved = localStorage.getItem(MODE_KEY)
@@ -36,7 +37,9 @@ interface TravelMapProps {
   trips: Trip[]
   marks: TripPlace[] | undefined
   referenceDate: string
-  homeCountry?: string // Set in resident mode
+  isResident: boolean
+  home?: TripPlace
+  onSetHome: (home: TripPlace) => void
   lang: Language
   t: TranslationDictionary
   onChangeMarks: (marks: TripPlace[]) => void
@@ -51,7 +54,9 @@ export const TravelMap: React.FC<TravelMapProps> = ({
   trips,
   marks,
   referenceDate,
-  homeCountry,
+  isResident,
+  home,
+  onSetHome,
   lang,
   t,
   onChangeMarks,
@@ -72,7 +77,10 @@ export const TravelMap: React.FC<TravelMapProps> = ({
   const labelsRef = useRef<HTMLDivElement>(null)
 
   const today = toDateString(new Date())
-  const isResident = Boolean(homeCountry)
+  const homeCountry = home?.country
+  const homeKey = JSON.stringify(home)
+  // A new object with the same content must not rebuild the route
+  const stableHome = useMemo(() => home, [homeKey])
 
   useEffect(() => {
     let active = true
@@ -132,8 +140,8 @@ export const TravelMap: React.FC<TravelMapProps> = ({
   const visitedKinds = useMemo(() => buildKinds('visited', trips, marks, today, homeCountry), [trips, marks, today, homeCountry])
   const kinds = view === 'trips' ? tripKinds : visitedKinds
   const stops = useMemo(
-    () => (data && view === 'trips' ? buildStops(trips, data, today, lang, homeCountry) : []),
-    [data, view, trips, today, lang, homeCountry]
+    () => (data && view === 'trips' ? buildStops(trips, data, today, lang, stableHome) : []),
+    [data, view, trips, today, lang, stableHome]
   )
   // Compared by content, so that editing a note does not restart the flight
   const stopsKey = JSON.stringify(stops)
@@ -214,12 +222,24 @@ export const TravelMap: React.FC<TravelMapProps> = ({
       data
         ? trips
             .filter((trip) => trip.title && !trip.places?.length)
-            .map((trip) => ({ id: trip.id, title: trip.title, places: detectPlaces(trip.title ?? '', data.cities, !isResident) }))
+            .map((trip) => ({ id: trip.id, title: trip.title, places: awayPlaces(detectPlaces(trip.title ?? '', data.cities, !isResident), stableHome) }))
             .filter((item) => item.places.length > 0)
         : [],
-    [data, trips, isResident]
+    [data, trips, isResident, stableHome]
   )
   const [isDetectOpen, setIsDetectOpen] = useState(false)
+
+  const [declinedHome, setDeclinedHome] = useState(() => localStorage.getItem(`${HOME_DECLINED_KEY}_${profileId}`) === '1')
+  useEffect(() => setDeclinedHome(localStorage.getItem(`${HOME_DECLINED_KEY}_${profileId}`) === '1'), [profileId])
+  const homeIdea = useMemo(() => {
+    if (home || isResident || declinedHome) return null
+    const byTrip = new Map(detected.map((item) => [item.id, item.places]))
+    return suggestHome(trips.map((trip) => (trip.places?.length ? trip.places : byTrip.get(trip.id))))
+  }, [home, isResident, declinedHome, detected, trips])
+  const declineHome = () => {
+    localStorage.setItem(`${HOME_DECLINED_KEY}_${profileId}`, '1')
+    setDeclinedHome(true)
+  }
 
   const handleFillPlaces = () => {
     triggerHaptic('success')
@@ -345,7 +365,33 @@ export const TravelMap: React.FC<TravelMapProps> = ({
             </div>
           )}
 
-          {view === 'trips' && detected.length > 0 && !selected && !isDetectOpen && (
+          {view === 'trips' && homeIdea && !selected && (
+            <div className="pointer-events-auto w-full max-w-sm bg-slate-900 border border-slate-700 rounded-2xl p-3 shadow-xl">
+              <p className="text-sm font-bold text-white break-words">{formatPlaces([homeIdea], lang)}</p>
+              <p className="text-xs text-slate-300 mt-0.5 mb-2">{t.homeSuggest}</p>
+              {SCHENGEN_CODES.includes(homeIdea.country) && (
+                <p className="text-[11px] text-slate-400 leading-snug mb-2">{t.homeHint}</p>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={declineHome}
+                  className="min-h-[44px] rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200"
+                >
+                  {t.homeSuggestNo}
+                </button>
+                <button
+                  onClick={() => {
+                    triggerHaptic('success')
+                    onSetHome(homeIdea)
+                  }}
+                  className="min-h-[44px] rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white"
+                >
+                  {t.homeSuggestYes}
+                </button>
+              </div>
+            </div>
+          )}
+          {view === 'trips' && !homeIdea && detected.length > 0 && !selected && !isDetectOpen && (
             <button
               onClick={() => setIsDetectOpen(true)}
               className="pointer-events-auto max-w-full min-h-[44px] flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-4 rounded-2xl shadow-xl active:scale-95 transition-all"
@@ -354,7 +400,7 @@ export const TravelMap: React.FC<TravelMapProps> = ({
               {t.mapDetectPrompt} ({detected.length})
             </button>
           )}
-          {view === 'trips' && detected.length > 0 && isDetectOpen && (
+          {view === 'trips' && !homeIdea && detected.length > 0 && isDetectOpen && (
             <div className="pointer-events-auto w-full max-w-sm bg-slate-900 border border-slate-700 rounded-2xl p-3 shadow-xl">
               <p className="text-sm font-bold text-white mb-2">{t.mapDetectTitle}</p>
               <ul className="max-h-40 overflow-y-auto divide-y divide-slate-800 mb-3">

@@ -80,3 +80,27 @@ export function sanitizePlaces(raw: unknown, limit = MAX_TRIP_PLACES): TripPlace
   }
   return places.length > 0 ? places : undefined
 }
+
+/**
+ * Places of a trip without the way out of home and back: "Spain, Germany" is a trip to Germany for
+ * someone living in Spain. A trip inside the home country keeps its places.
+ */
+export function awayPlaces(places: TripPlace[] | undefined, home: TripPlace | undefined): TripPlace[] {
+  if (!Array.isArray(places)) return []
+  if (!home) return places
+  const isAway = (place: TripPlace) => place.country !== home.country
+  const first = places.findIndex(isAway)
+  if (first < 0) return places
+  return places.slice(first, places.length - [...places].reverse().findIndex(isAway))
+}
+
+/** Country that most trips start from, offered as home. Needs at least two trips that lead elsewhere */
+export function suggestHome(trips: Array<TripPlace[] | undefined>): TripPlace | null {
+  const starts = trips.filter((p): p is TripPlace[] => Boolean(p && p.some((q) => q.country !== p[0].country))).map((p) => p[0])
+  const count = (test: (p: TripPlace) => boolean) => starts.filter(test).length
+  const best = [...starts].sort((a, b) => count((p) => p.country === b.country) - count((p) => p.country === a.country))[0]
+  if (!best || count((p) => p.country === best.country) < Math.max(2, starts.length * 0.6)) return null
+  const cities = starts.filter((p) => p.country === best.country && p.city)
+  const city = cities.sort((a, b) => count((p) => p.city === b.city) - count((p) => p.city === a.city))[0]?.city
+  return city ? { country: best.country, city } : { country: best.country }
+}

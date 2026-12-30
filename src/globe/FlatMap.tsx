@@ -79,6 +79,7 @@ export const FlatMap: React.FC<FlatMapProps> = ({ world, kinds, stops, zoom, foc
       ]
       context.lineWidth = 2
       stops.slice(1).forEach((to, i) => {
+        if (to.start) return
         const [x1, y1] = at(stops[i])
         const [x2, y2] = at(to)
         context.beginPath()

@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react'
-import { AlertCircle, AlertTriangle, Check, Clock, MapPin, Plane, Plus, RefreshCw, X } from 'lucide-react'
+import { AlertCircle, AlertTriangle, Check, Clock, Home, MapPin, Plane, Plus, RefreshCw, X } from 'lucide-react'
 import type { Trip } from '../lib/schengen'
 import type { Language, TranslationDictionary } from '../lib/i18n'
 import { getTripDuration, simulateTrip } from '../lib/schengen'
 import { triggerHaptic } from '../lib/haptics'
 import type { TripPlace } from '../lib/countries'
-import { MAX_TRIP_PLACES, sanitizePlaces } from '../lib/countries'
+import { MAX_TRIP_PLACES, SCHENGEN_CODES, awayPlaces, formatPlaces, sanitizePlaces } from '../lib/countries'
 import { CountrySelect } from './CountrySelect'
 
 const EMPTY_PLACE: TripPlace = { country: '', city: '' }
@@ -18,8 +18,10 @@ interface TripModalProps {
   t: TranslationDictionary
   isResidentMode?: boolean
   countryName?: string
+  home?: TripPlace
   onClose: () => void
-  onSave: (trip: Trip) => void
+  /** `home` is passed only when it was changed in the form */
+  onSave: (trip: Trip, home?: TripPlace | null) => void
 }
 
 export const TripModal: React.FC<TripModalProps> = ({
@@ -30,6 +32,7 @@ export const TripModal: React.FC<TripModalProps> = ({
   t,
   isResidentMode = false,
   countryName = 'Spain',
+  home,
   onClose,
   onSave,
 }) => {
@@ -38,6 +41,8 @@ export const TripModal: React.FC<TripModalProps> = ({
   const [title, setTitle] = useState('')
   const [notes, setNotes] = useState('')
   const [places, setPlaces] = useState<TripPlace[]>([EMPTY_PLACE])
+  const [homeDraft, setHomeDraft] = useState<TripPlace>(home ?? EMPTY_PLACE)
+  const [isHomeOpen, setIsHomeOpen] = useState(!home)
   const [isPlanned, setIsPlanned] = useState(false)
   const [isOngoing, setIsOngoing] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -52,7 +57,8 @@ export const TripModal: React.FC<TripModalProps> = ({
       setExitDate(initialTrip.exitDate)
       setTitle(initialTrip.title || '')
       setNotes(initialTrip.notes || '')
-      setPlaces(initialTrip.places?.length ? initialTrip.places : [EMPTY_PLACE])
+      const saved = awayPlaces(initialTrip.places, home)
+      setPlaces(saved.length ? saved : [EMPTY_PLACE])
       setIsPlanned(Boolean(initialTrip.isPlanned))
       setIsOngoing(Boolean(initialTrip.ongoing))
     } else {
@@ -132,7 +138,9 @@ export const TripModal: React.FC<TripModalProps> = ({
       setIsSavedSuccess(true)
       triggerHaptic('success')
       setTimeout(() => {
-        onSave(trip)
+        const nextHome = sanitizePlaces([homeDraft])?.[0]
+        const homeChanged = !isResidentMode && (nextHome?.country !== home?.country || nextHome?.city !== home?.city)
+        onSave(trip, homeChanged ? (nextHome ?? null) : undefined)
         setIsSavedSuccess(false)
       }, 250)
     }, 200)
@@ -326,8 +334,57 @@ export const TripModal: React.FC<TripModalProps> = ({
             </div>
           )}
 
+          {/* Home: chosen once per profile. In resident mode it is the residence country */}
+          {!isResidentMode && (
+            <fieldset className="min-w-0 p-3 bg-slate-950/60 border border-slate-800 rounded-xl">
+              <div className="flex items-center gap-2 text-xs text-slate-300 min-w-0">
+                <Home className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                <span className="font-semibold shrink-0">{t.homeLabel}</span>
+                {!isHomeOpen && home && (
+                  <>
+                    <span className="min-w-0 truncate text-slate-100">{formatPlaces([home], lang)}</span>
+                    <button
+                      type="button"
+                      onClick={() => setIsHomeOpen(true)}
+                      className="ml-auto -my-2 min-h-[44px] px-2 font-semibold text-blue-400 hover:text-blue-300 shrink-0"
+                    >
+                      {t.homeChange}
+                    </button>
+                  </>
+                )}
+              </div>
+              {isHomeOpen && (
+                <>
+                  <p className="text-xs text-slate-400 mt-1 mb-2">{t.homePrompt}</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <CountrySelect
+                      value={homeDraft.country}
+                      lang={lang}
+                      t={t}
+                      schengenOnly={false}
+                      onChange={(country) => setHomeDraft({ country, city: '' })}
+                    />
+                    <input
+                      type="text"
+                      maxLength={60}
+                      disabled={!homeDraft.country}
+                      placeholder={t.cityPlaceholder}
+                      aria-label={`${t.homeLabel}: ${t.cityPlaceholder}`}
+                      value={homeDraft.city || ''}
+                      onChange={(e) => setHomeDraft((prev) => ({ ...prev, city: e.target.value }))}
+                      className="w-full min-w-0 h-11 bg-slate-950 border border-slate-700 rounded-xl px-3 text-base sm:text-sm text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-blue-500 transition-colors disabled:opacity-50"
+                    />
+                  </div>
+                  {SCHENGEN_CODES.includes(homeDraft.country) && (
+                    <p className="text-[11px] text-slate-400 leading-relaxed mt-2">{t.homeHint}</p>
+                  )}
+                </>
+              )}
+            </fieldset>
+          )}
+
           {/* Countries & cities */}
-          <fieldset className="min-w-0">
+          <fieldset className="min-w-0" data-places>
             <legend className="text-xs font-semibold text-slate-300 mb-1.5 flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5 text-blue-400 shrink-0" />
               {t.placesLabel}
@@ -341,6 +398,7 @@ export const TripModal: React.FC<TripModalProps> = ({
                       lang={lang}
                       t={t}
                       schengenOnly={!isResidentMode}
+                      excludeCode={isResidentMode ? home?.country : homeDraft.country || undefined}
                       onChange={(country) => updatePlace(index, { country })}
                     />
                     <input
