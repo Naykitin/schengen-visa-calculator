@@ -115,8 +115,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               setCurrentMonth(subMonths(currentMonth, 1))
               triggerHaptic('light')
             }}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
-            title="Previous Month"
+            className="w-11 h-11 flex items-center justify-center text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
+            title={t.previousBtn} aria-label={t.previousBtn}
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
@@ -125,7 +125,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               setCurrentMonth(new Date())
               triggerHaptic('light')
             }}
-            className="text-[11px] font-semibold text-blue-400 hover:text-blue-300 px-2.5 py-1 rounded-lg hover:bg-slate-800"
+            className="text-[11px] font-semibold text-blue-400 hover:text-blue-300 px-2.5 min-h-[44px] rounded-lg hover:bg-slate-800"
           >
             {t.todayBtn}
           </button>
@@ -134,8 +134,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               setCurrentMonth(addMonths(currentMonth, 1))
               triggerHaptic('light')
             }}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
-            title="Next Month"
+            className="w-11 h-11 flex items-center justify-center text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
+            title={t.nextBtn} aria-label={t.nextBtn}
           >
             <ChevronRight className="w-5 h-5" />
           </button>

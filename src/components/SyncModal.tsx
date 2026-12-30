@@ -4,16 +4,18 @@ import {
   Check,
   Cloud,
   Copy,
-  HelpCircle,
   Key,
   Link,
   Power,
   RefreshCw,
   ShieldAlert,
+  Trash2,
   X,
 } from 'lucide-react'
 import type { TranslationDictionary } from '../lib/i18n'
-import { buildPairingUrl } from '../lib/sync'
+import type { SyncErrorCode } from '../lib/sync'
+import { buildPairingUrl, readSyncKey } from '../lib/sync'
+import { QrCode } from './QrCode'
 import { triggerHaptic } from '../lib/haptics'
 
 interface SyncModalProps {
@@ -22,7 +24,9 @@ interface SyncModalProps {
   autoSync: boolean
   lastSyncTime: number | null
   isSyncing: boolean
-  syncError: string | null
+  syncError: SyncErrorCode | null
+  /** Key from an opened pairing link, waiting for a yes */
+  pendingKey: string | null
   t: TranslationDictionary
   onClose: () => void
   onEnableNewSyncKey: () => void
@@ -30,6 +34,8 @@ interface SyncModalProps {
   onToggleAutoSync: (enabled: boolean) => void
   onManualSync: () => void
   onDisconnectSync: () => void
+  onDeleteCloudData: () => void
+  onDeclinePending: () => void
 }
 
 export const SyncModal: React.FC<SyncModalProps> = ({
@@ -39,6 +45,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
   lastSyncTime,
   isSyncing,
   syncError,
+  pendingKey,
   t,
   onClose,
   onEnableNewSyncKey,
@@ -46,11 +53,13 @@ export const SyncModal: React.FC<SyncModalProps> = ({
   onToggleAutoSync,
   onManualSync,
   onDisconnectSync,
+  onDeleteCloudData,
+  onDeclinePending,
 }) => {
   const [inputKey, setInputKey] = useState('')
   const [copiedKey, setCopiedKey] = useState(false)
   const [copiedLink, setCopiedLink] = useState(false)
-  const [showInstructions, setShowInstructions] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [validationError, setValidationError] = useState<string | null>(null)
   const [cooldown, setCooldown] = useState(0)
   const failedAttemptsRef = useRef<number>(0)
@@ -116,24 +125,8 @@ export const SyncModal: React.FC<SyncModalProps> = ({
     setTimeout(() => setCopiedLink(false), 2000)
   }
 
-  // Handle key input with auto-URL extraction and sanitization
   const handleKeyInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    let val = e.target.value.trim()
-
-    // If user pasted a full pairing link (e.g. https://...?sync=vg_xxx), extract sync token
-    if (val.includes('sync=')) {
-      try {
-        const url = new URL(val)
-        val = url.searchParams.get('sync') || val
-      } catch {
-        const match = val.match(/[?&]sync=([a-zA-Z0-9_-]+)/)
-        if (match) val = match[1]
-      }
-    }
-
-    // Sanitize to only valid key chars (max 64 chars)
-    const cleaned = val.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64)
-    setInputKey(cleaned)
+    setInputKey(readSyncKey(e.target.value.trim()))
     setValidationError(null)
   }
 
@@ -150,7 +143,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
 
     const key = inputKey.trim()
     if (key.length < 10) {
-      setValidationError('Sync key must be at least 10 characters (e.g. vg_...)')
+      setValidationError(t.syncKeyTooShort)
       triggerHaptic('error')
       return
     }
@@ -159,7 +152,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in">
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
 
       <div className="bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-3xl w-full max-w-lg shadow-2xl relative max-h-[85dvh] sm:max-h-[90vh] flex flex-col overflow-hidden animate-slide-up sm:animate-fade-in z-10">
@@ -172,14 +165,12 @@ export const SyncModal: React.FC<SyncModalProps> = ({
             </div>
             <div>
               <h3 className="text-base font-bold text-white">{t.syncModalTitle}</h3>
-              <p className="text-[11px] text-slate-400 leading-none mt-0.5">
-                Cloudflare Workers & D1 Database
-              </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition-colors shrink-0 ml-2"
+            aria-label={t.mapClose}
+            className="w-11 h-11 -mr-2 flex items-center justify-center text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition-colors shrink-0 ml-2"
           >
             <X className="w-5 h-5" />
           </button>
@@ -188,10 +179,30 @@ export const SyncModal: React.FC<SyncModalProps> = ({
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 overscroll-contain space-y-4 pb-[max(1.5rem,calc(env(safe-area-inset-bottom,0px)+1rem))]">
           {syncError && (
             <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs">
-              {syncError}
+              {t.syncErrors[syncError]}
             </div>
           )}
 
+          {pendingKey ? (
+            <div className="space-y-4">
+              <h4 className="text-base font-bold text-white">{t.syncConnectTitle}</h4>
+              <p className="text-sm text-slate-300 leading-relaxed">{t.syncConnectDesc}</p>
+              {syncKey && <p className="text-sm text-amber-200">{t.syncConnectReplaces}</p>}
+              <div className="grid grid-cols-2 gap-3">
+                <button onClick={onDeclinePending} className="min-h-[44px] rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-semibold text-slate-100">
+                  {t.cancelBtn}
+                </button>
+                <button
+                  onClick={() => onConnectSyncKey(pendingKey)}
+                  disabled={isSyncing}
+                  className="min-h-[44px] rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-sm font-bold text-white"
+                >
+                  {isSyncing ? t.syncingText : t.connectBtn}
+                </button>
+              </div>
+            </div>
+          ) : (
+          <>
           {/* Sync Status Badge */}
           <div className="p-3.5 bg-slate-950/70 border border-slate-800 rounded-2xl flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -213,8 +224,8 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                 {syncKey && lastSyncTime
                   ? t.lastSyncedAt(new Date(lastSyncTime).toLocaleTimeString())
                   : syncKey
-                  ? 'Ready to sync'
-                  : 'Storage is offline on this device'}
+                  ? t.syncReady
+                  : t.syncOnlyHere}
               </span>
             </div>
           </div>
@@ -223,7 +234,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
             <button
               onClick={onManualSync}
               disabled={isSyncing}
-              className="flex items-center gap-1.5 bg-blue-600/80 hover:bg-blue-600 text-white text-xs font-semibold px-3 py-1.5 rounded-xl transition-all disabled:opacity-50 active:scale-95"
+              className="flex items-center gap-1.5 bg-blue-600/80 hover:bg-blue-600 text-white text-xs font-semibold px-3 min-h-[44px] rounded-xl shrink-0 transition-all disabled:opacity-50 active:scale-95"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
               <span>{isSyncing ? t.syncingText : t.syncNowBtn}</span>
@@ -239,11 +250,11 @@ export const SyncModal: React.FC<SyncModalProps> = ({
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-slate-300 flex items-center gap-1.5">
                   <Key className="w-3.5 h-3.5 text-amber-400" />
-                  Your Secret Sync Key:
+                  {t.syncKeyLabel}
                 </span>
                 <button
                   onClick={handleCopyKey}
-                  className="text-blue-400 hover:text-blue-300 font-semibold text-[11px] flex items-center gap-1"
+                  className="text-blue-400 hover:text-blue-300 font-semibold text-[11px] flex items-center gap-1 min-h-[44px]"
                 >
                   {copiedKey ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                   {copiedKey ? t.copiedBtn : t.copyKeyBtn}
@@ -260,12 +271,16 @@ export const SyncModal: React.FC<SyncModalProps> = ({
               <div className="flex items-center justify-between text-xs">
                 <span className="font-bold text-indigo-300 flex items-center gap-1.5">
                   <Link className="w-4 h-4 text-indigo-400" />
-                  1-Click Device Pairing Link
+                  {t.syncPairTitle}
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
-                Send this link to your other phone or laptop. Opening it will instantly sync all trips:
+                {t.syncPairDesc}
               </p>
+              <figure className="flex flex-col items-center gap-2 py-2">
+                <QrCode text={buildPairingUrl(syncKey)} label={t.syncQrHint} />
+                <figcaption className="text-xs text-slate-300 text-center">{t.syncQrHint}</figcaption>
+              </figure>
               <button
                 onClick={handleCopyPairingLink}
                 className="w-full flex items-center justify-center gap-2 py-2.5 px-3 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl shadow-md shadow-indigo-600/30 active:scale-95 transition-all min-h-[44px]"
@@ -273,6 +288,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                 {copiedLink ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                 {copiedLink ? t.pairingUrlCopied : t.copyPairingLinkBtn}
               </button>
+              <p className="text-[11px] text-slate-400 leading-relaxed">{t.syncAppHint}</p>
             </div>
 
             {/* Auto-Sync Toggle */}
@@ -293,11 +309,36 @@ export const SyncModal: React.FC<SyncModalProps> = ({
             <div className="pt-2 border-t border-slate-800/80">
               <button
                 onClick={onDisconnectSync}
-                className="text-xs text-rose-400 hover:text-rose-300 font-semibold flex items-center gap-1.5 transition-colors py-1"
+                className="text-xs text-rose-400 hover:text-rose-300 font-semibold flex items-center gap-1.5 transition-colors min-h-[44px]"
               >
                 <Power className="w-3.5 h-3.5" />
                 {t.disconnectSyncBtn}
               </button>
+              {confirmDelete ? (
+                <div className="mt-1 p-3 bg-rose-950/30 border border-rose-500/30 rounded-2xl space-y-2">
+                  <p className="text-xs text-rose-200">{t.syncDeleteConfirm}</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button onClick={() => setConfirmDelete(false)} className="min-h-[44px] rounded-xl bg-slate-800 text-xs font-semibold text-slate-200">
+                      {t.cancelBtn}
+                    </button>
+                    <button
+                      onClick={onDeleteCloudData}
+                      disabled={isSyncing}
+                      className="min-h-[44px] rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-xs font-bold text-white px-2"
+                    >
+                      {t.syncDeleteBtn}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  onClick={() => setConfirmDelete(true)}
+                  className="text-xs text-rose-400 hover:text-rose-300 font-semibold flex items-center gap-1.5 transition-colors min-h-[44px]"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  {t.syncDeleteBtn}
+                </button>
+              )}
             </div>
           </div>
         ) : (
@@ -323,7 +364,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
             <div className="flex items-center gap-3">
               <div className="flex-1 h-px bg-slate-800" />
               <span className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold">
-                or
+                {t.orLabel}
               </span>
               <div className="flex-1 h-px bg-slate-800" />
             </div>
@@ -337,7 +378,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                 {cooldown > 0 && (
                   <span className="text-[11px] font-semibold text-amber-400 flex items-center gap-1 animate-pulse">
                     <ShieldAlert className="w-3.5 h-3.5" />
-                    Cooldown: {cooldown}s
+                    {cooldown}
                   </span>
                 )}
               </div>
@@ -356,7 +397,8 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                   placeholder={t.enterSyncKeyPlaceholder}
                   value={inputKey}
                   onChange={handleKeyInputChange}
-                  className="flex-1 bg-slate-950 border border-slate-800 disabled:opacity-50 rounded-xl px-3 py-2 text-base sm:text-xs text-slate-100 placeholder:text-slate-600 font-mono focus:outline-none focus:border-blue-500 min-h-[44px]"
+                  aria-label={t.connectExistingDeviceBtn}
+                  className="flex-1 min-w-0 bg-slate-950 border border-slate-800 disabled:opacity-50 rounded-xl px-3 py-2 text-base sm:text-xs text-slate-100 placeholder:text-slate-600 font-mono focus:outline-none focus:border-blue-500 min-h-[44px]"
                 />
                 <button
                   type="submit"
@@ -369,44 +411,17 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                       <span>...</span>
                     </>
                   ) : cooldown > 0 ? (
-                    <span>Wait {cooldown}s</span>
+                    <span>{cooldown}</span>
                   ) : (
                     <span>{t.connectBtn}</span>
                   )}
                 </button>
               </div>
-              <p className="text-[10px] text-slate-500">
-                You can paste either your sync key (e.g. <span className="font-mono text-slate-400">vg_...</span>) or the full 1-click pairing link.
-              </p>
             </form>
           </div>
         )}
-
-        {/* Collapsible Cloudflare Self-Hosting Guide */}
-        <div className="mt-4 pt-3 border-t border-slate-800/80">
-          <button
-            onClick={() => setShowInstructions((prev) => !prev)}
-            className="flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-slate-200 transition-colors"
-          >
-            <HelpCircle className="w-3.5 h-3.5 text-blue-400" />
-            <span>{t.syncSetupInstructionsTitle}</span>
-          </button>
-
-          {showInstructions && (
-            <div className="mt-2.5 p-3 rounded-xl bg-slate-950 border border-slate-800/80 text-[11px] text-slate-400 space-y-2 leading-relaxed">
-              <p>
-                In your Cloudflare dashboard under <strong>Workers & Pages &gt; D1</strong>, create a database named <code className="text-blue-300">schengen-db</code>.
-              </p>
-              <p>
-                Then bind it to your Pages project with variable name <strong className="text-white">DB</strong>:
-              </p>
-              <pre className="p-2 rounded bg-slate-900 border border-slate-800 text-[10px] text-slate-300 overflow-x-auto font-mono">
-                npx wrangler d1 create schengen-db{'\n'}
-                npx wrangler d1 execute schengen-db --file=./migrations/0001_initial_schema.sql
-              </pre>
-            </div>
+          </>
           )}
-        </div>
         </div>
       </div>
     </div>

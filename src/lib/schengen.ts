@@ -230,7 +230,8 @@ export function calculateSchengenSummary(
 
   // Calculate maximum continuous stay starting today using O(1) sliding window
   let maxContinuousStayRemaining = 0
-  if (daysRemainingToday > 0) {
+  // On the 90th day itself nothing is left, but that day is still legal and older days may drop out next
+  if (daysRemainingToday > 0 || (currentlyInSchengen && daysUsedInWindow === 90)) {
     const simulatedDaysMap = new Map(daysMap)
     let simDate = refDate
     let runningWindow = daysUsedInWindow
@@ -307,6 +308,12 @@ export function calculateSchengenSummary(
     firstOverstayDate,
     recoveryDates: recoveryDates.slice(0, 5),
   }
+}
+
+/** Last day a person who is in Schengen on the reference date may stay, null when already over the limit */
+export function lastLegalDay(summary: SchengenSummary): string | null {
+  if (!summary.currentlyInSchengen || summary.maxContinuousStayRemaining === 0) return null
+  return toDateString(addDays(fromDateString(summary.referenceDate), summary.maxContinuousStayRemaining - 1))
 }
 
 /**

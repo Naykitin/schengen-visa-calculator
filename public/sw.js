@@ -1,91 +1,67 @@
-// Service Worker for Schengen Visa Calculator (90/180)
-// Provides 100% offline reliability with stale-while-revalidate caching
+// Naymad service worker: the whole app works offline after the first visit.
+// The build fills in the list of files and the version (see vite.config.ts).
 
-const CACHE_NAME = 'schengen-pwa-v3'
+const VERSION = '__VERSION__'
+const CACHE_NAME = `naymad-${VERSION}`
+const FILES = ['/', '/manifest.json', '/favicon.svg' /* __FILES__ */]
 
-const PRECACHE_ASSETS = [
-  '/',
-  '/index.html',
-  '/manifest.json',
-  '/favicon.svg',
-]
-
-// Install event: Pre-cache foundational app shell
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_ASSETS))
-      .then(() => self.skipWaiting())
-  )
+  // The new version waits until the page lets it in, so an open form is never interrupted
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(FILES)))
 })
 
-// Activate event: Clean up old caches and claim clients immediately
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting()
+})
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) =>
-        Promise.all(
-          keys.map((key) => {
-            if (key !== CACHE_NAME) {
-              return caches.delete(key)
-            }
-          })
-        )
-      )
+      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
       .then(() => self.clients.claim())
   )
 })
 
-// Fetch event: Serve cached assets, fallback to network and update cache
+async function put(request, response) {
+  if (response.status !== 200) return
+  const copy = response.clone()
+  const cache = await caches.open(CACHE_NAME)
+  await cache.put(request, copy)
+}
+
 self.addEventListener('fetch', (event) => {
-  // Only handle GET requests
-  if (event.request.method !== 'GET') return
-
-  const url = new URL(event.request.url)
-
-  // Handle cross-origin or non-http requests normally
-  if (!url.protocol.startsWith('http')) return
+  const { request } = event
+  const url = new URL(request.url)
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return
 
   // Sync must always see the current cloud data, never a cached answer
   if (url.pathname.startsWith('/api/')) return
 
-  // Navigation requests: Network first with offline fallback to index.html
-  if (event.request.mode === 'navigate') {
+  // Pages: network first. Only the main page is kept, without its address, which may hold a pairing key
+  if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request)
+      fetch(request)
         .then((response) => {
-          if (response.status === 200) {
-            const copy = response.clone()
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy))
-          }
+          if (url.pathname === '/') event.waitUntil(put('/', response))
           return response
         })
-        .catch(async () => {
-          const cached = await caches.match('/index.html')
-          return cached || fetch(event.request)
-        })
+        .catch(async () => (await caches.match('/')) ?? Response.error())
     )
     return
   }
 
-  // Static assets (JS, CSS, SVGs, images): Stale-while-revalidate
+  // Built files never change under the same name; the rest is refreshed in the background
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      const fetchPromise = fetch(event.request)
-        .then((networkResponse) => {
-          if (networkResponse.status === 200) {
-            const responseClone = networkResponse.clone()
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, responseClone)
-            })
-          }
-          return networkResponse
-        })
-        .catch(() => cachedResponse)
-
-      return cachedResponse || fetchPromise
+    caches.match(request).then((cached) => {
+      if (cached && url.pathname.startsWith('/assets/')) return cached
+      const fresh = fetch(request).then((response) => {
+        event.waitUntil(put(request, response))
+        return response
+      })
+      if (!cached) return fresh
+      event.waitUntil(fresh.catch(() => {}))
+      return cached
     })
   )
 })

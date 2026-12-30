@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { MapPin, Minus, Pause, Play, Plus, X } from 'lucide-react'
+import { MapPin, Minus, Pause, Play, Plus, Share2, X } from 'lucide-react'
 import type { TripPlace } from '../lib/countries'
 import { SCHENGEN_CODES, awayPlaces, countryName, formatPlaces, isCountryCode, suggestHome } from '../lib/countries'
 import type { Language, TranslationDictionary } from '../lib/i18n'
@@ -11,10 +11,13 @@ import type { CountryKind, MapData, MapView } from '../globe/data'
 import { buildKinds, buildRing, buildStops, detectPlaces, loadMapData } from '../globe/data'
 import type { GlobeHandle } from '../globe/scene'
 import { FlatMap } from '../globe/FlatMap'
+import { MapShare } from './MapShare'
 
 type MapMode = '3d' | '2d'
 const MODE_KEY = 'naymad_map_mode'
 const HOME_DECLINED_KEY = 'naymad_home_declined'
+
+const loadEngine = () => import('../globe/scene')
 
 function initialMode(): MapMode {
   const saved = localStorage.getItem(MODE_KEY)
@@ -86,6 +89,8 @@ export const TravelMap: React.FC<TravelMapProps> = ({
 
   useEffect(() => {
     let active = true
+    // Together with the data, not after it
+    if (mode === '3d') loadEngine().catch(() => {})
     loadMapData()
       .then((loaded) => active && setData(loaded))
       .catch((err) => {
@@ -107,7 +112,7 @@ export const TravelMap: React.FC<TravelMapProps> = ({
       if (remember) localStorage.setItem(MODE_KEY, '2d')
       setMode('2d')
     }
-    import('../globe/scene')
+    loadEngine()
       .then(({ createGlobe }) => {
         if (!active || !canvasRef.current || !labelsRef.current) return
         handle = createGlobe(
@@ -230,6 +235,7 @@ export const TravelMap: React.FC<TravelMapProps> = ({
     [data, trips, isResident, stableHome]
   )
   const [isDetectOpen, setIsDetectOpen] = useState(false)
+  const [isSharing, setIsSharing] = useState(false)
 
   const [declinedHome, setDeclinedHome] = useState(() => localStorage.getItem(`${HOME_DECLINED_KEY}_${profileId}`) === '1')
   useEffect(() => setDeclinedHome(localStorage.getItem(`${HOME_DECLINED_KEY}_${profileId}`) === '1'), [profileId])
@@ -254,6 +260,7 @@ export const TravelMap: React.FC<TravelMapProps> = ({
   const hasRoute = stableStops.length > 1
 
   return (
+    <>
     <section aria-label={t.mapLabel} className="relative w-full h-full overflow-hidden">
       {data && mode === '3d' && (
         <canvas
@@ -279,7 +286,7 @@ export const TravelMap: React.FC<TravelMapProps> = ({
       )}
       <div ref={labelsRef} aria-hidden="true" className="absolute inset-0 pointer-events-none" />
 
-      <div className="absolute inset-x-2 top-0 flex flex-col items-center gap-1.5 pointer-events-none">
+      <div className="map-top absolute inset-x-2 top-0 flex flex-col items-center gap-1.5 pointer-events-none">
         <div role="group" aria-label={t.mapViewLabel} className="pointer-events-auto flex p-1 bg-slate-900/90 border border-slate-800 rounded-2xl">
           {(['trips', 'visited'] as const).map((key) => (
             <button
@@ -289,7 +296,7 @@ export const TravelMap: React.FC<TravelMapProps> = ({
                 onChangeView(key)
               }}
               aria-pressed={view === key}
-              className={`min-h-[36px] px-4 rounded-xl text-xs font-semibold transition-all ${
+              className={`min-h-[40px] px-4 rounded-xl text-xs font-semibold transition-all ${
                 view === key ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-200'
               }`}
             >
@@ -340,7 +347,7 @@ export const TravelMap: React.FC<TravelMapProps> = ({
       )}
 
       {data && (
-        <div className="absolute inset-x-2 bottom-2 flex flex-col items-center gap-2 pointer-events-none">
+        <div className="map-bottom absolute inset-x-2 bottom-2 flex flex-col items-center gap-2 pointer-events-none">
           {selected && (
             <div className="pointer-events-auto max-w-full flex items-center gap-2 bg-slate-900/95 border border-slate-700 rounded-2xl p-2 pl-4 shadow-xl">
               <div className="min-w-0">
@@ -460,6 +467,11 @@ export const TravelMap: React.FC<TravelMapProps> = ({
                 {stats.worldPercent}% {t.visitedWorldLabel}, {t.visitedSchengenLabel} {stats.schengen}/{stats.schengenTotal}
               </span>
             )}
+            {stats.total > 0 && view === 'visited' && (
+              <button onClick={() => setIsSharing(true)} aria-label={t.shareMapBtn} title={t.shareMapBtn} className={iconButton}>
+                <Share2 className="w-4 h-4" />
+              </button>
+            )}
             <button onClick={() => zoomBy(1 / 1.3)} aria-label={t.mapZoomOut} className={iconButton}>
               <Minus className="w-4 h-4" />
             </button>
@@ -473,5 +485,9 @@ export const TravelMap: React.FC<TravelMapProps> = ({
         </div>
       )}
     </section>
+    {isSharing && data && (
+      <MapShare world={data.world} kinds={visitedKinds} stats={stats} t={t} onClose={() => setIsSharing(false)} />
+    )}
+    </>
   )
 }

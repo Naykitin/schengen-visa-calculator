@@ -15,9 +15,10 @@ import { CalendarView } from './components/CalendarView'
 import { VisitedView } from './components/VisitedView'
 import type { Trip } from './lib/schengen'
 import type { TripPlace } from './lib/countries'
+import { countryName } from './lib/countries'
 import type { MapView } from './globe/data'
 import type { Language } from './lib/i18n'
-import { translations } from './lib/i18n'
+import { getTranslation, initialLanguage, loadLanguage, saveLanguage } from './lib/i18n'
 import {
   calculateSchengenSummary,
   toDateString,
@@ -33,6 +34,8 @@ import { triggerHaptic } from './lib/haptics'
 import { useNetworkStatus } from './lib/useNetworkStatus'
 import { useServiceWorker } from './lib/useServiceWorker'
 import {
+  SyncError,
+  deleteCloudData,
   extractSyncKeyFromUrl,
   generateSyncKey,
   loadSyncPreferences,
@@ -40,6 +43,7 @@ import {
   syncBaseStore,
   synchronize,
 } from './lib/sync'
+import type { SyncErrorCode } from './lib/sync'
 import { mergeData } from './lib/syncMerge'
 import { subDays } from 'date-fns'
 
@@ -71,24 +75,12 @@ const INITIAL_STORAGE: AppStorageData = {
 export function App() {
   const [appData, setAppData] = useState<AppStorageData>(INITIAL_STORAGE)
   const [isLoaded, setIsLoaded] = useState(false)
+  const [isUnreadable, setIsUnreadable] = useState(false)
+  const [isSaveFailing, setIsSaveFailing] = useState(false)
   
   // Internationalization: persistent language choice with browser fallback
-  const [lang, setLang] = useState<Language>(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('schengen_language') as Language
-      if (saved && ['en', 'uk', 'de', 'fr', 'pl'].includes(saved)) {
-        return saved
-      }
-      const nav = navigator.language?.toLowerCase() || ''
-      if (nav.startsWith('uk')) return 'uk'
-      if (nav.startsWith('de')) return 'de'
-      if (nav.startsWith('fr')) return 'fr'
-      if (nav.startsWith('pl')) return 'pl'
-    }
-    return 'en'
-  })
-
-  const t = translations[lang]
+  const [lang, setLang] = useState<Language>(initialLanguage)
+  const t = getTranslation(lang)
 
   // Network and Service Worker hooks
   const isOnline = useNetworkStatus()
@@ -99,8 +91,9 @@ export function App() {
   const [autoSync, setAutoSync] = useState<boolean>(true)
   const [lastSyncTime, setLastSyncTime] = useState<number | null>(null)
   const [isSyncing, setIsSyncing] = useState<boolean>(false)
-  const [syncError, setSyncError] = useState<string | null>(null)
-  const autoSyncTimeoutRef = useRef<any>(null)
+  const [syncError, setSyncError] = useState<SyncErrorCode | null>(null)
+  const [pendingSyncKey, setPendingSyncKey] = useState<string | null>(null)
+  const autoSyncTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const appDataRef = useRef(appData)
   appDataRef.current = appData
   const syncRunRef = useRef({ active: false, again: false })
@@ -144,43 +137,71 @@ export function App() {
   // Initialize storage & auto-request persistence & sync preferences
   useEffect(() => {
     async function init() {
-      const storedData = await loadAppStorage(t.myPassport)
+      let stored: Awaited<ReturnType<typeof loadAppStorage>>
+      try {
+        stored = await loadAppStorage(t.myPassport)
+      } catch (err) {
+        // Saving now would replace trips that are probably still there
+        console.error('Storage is unreadable:', err)
+        setIsUnreadable(true)
+        return
+      }
       const prefs = loadSyncPreferences()
-      
-      appDataRef.current = storedData
-      setAppData(storedData)
+      // The device lost its trips but not the sync state: without this they would look deleted by the user
+      if (stored.isNew) await syncBaseStore.clear().catch(() => {})
+
+      appDataRef.current = stored.data
+      setAppData(stored.data)
       setSyncKey(prefs.syncKey)
       setAutoSync(prefs.autoSync)
       setLastSyncTime(prefs.lastSyncTime)
       setIsLoaded(true)
       requestPersistentStorage().catch(() => {})
-
-      // Check if URL has ?sync=... pairing key
-      const urlSyncKey = extractSyncKeyFromUrl()
-      if (urlSyncKey) {
-        handleConnectSyncKey(urlSyncKey)
-      } else if (prefs.syncKey && prefs.autoSync && navigator.onLine) {
-        // Read the cloud first, then send what has changed here
-        syncWithCloud(prefs.syncKey)
-      }
+      if (prefs.syncKey && prefs.autoSync && navigator.onLine) syncWithCloud(prefs.syncKey)
     }
     init()
   }, [])
 
+  // A pairing link never connects by itself: it may come from someone else
+  useEffect(() => {
+    if (!isLoaded) return
+    const readLink = () => {
+      const key = extractSyncKeyFromUrl()
+      if (!key) return
+      if (key !== loadSyncPreferences().syncKey) setPendingSyncKey(key)
+      setIsSyncModalOpen(true)
+    }
+    readLink()
+    window.addEventListener('hashchange', readLink)
+    return () => window.removeEventListener('hashchange', readLink)
+  }, [isLoaded])
+
   // Auto-save whenever appData changes
   useEffect(() => {
     if (isLoaded) {
-      saveAppStorage(appData)
+      saveAppStorage(appData).then((saved) => setIsSaveFailing(!saved))
 
       // Debounced auto-push to Cloudflare D1 if sync is active
       if (syncKey && autoSync && isOnline) {
-        if (autoSyncTimeoutRef.current) clearTimeout(autoSyncTimeoutRef.current)
+        clearTimeout(autoSyncTimeoutRef.current)
         autoSyncTimeoutRef.current = setTimeout(() => {
           syncWithCloud(syncKey)
         }, 1500)
       }
     }
   }, [appData, isLoaded, syncKey, autoSync, isOnline])
+
+  const forgetSync = () => {
+    clearTimeout(autoSyncTimeoutRef.current)
+    setSyncKey(null)
+    setLastSyncTime(null)
+    saveSyncPreferences(null, false)
+    syncBaseStore.clear().catch(() => {})
+  }
+
+  const waitForSync = async () => {
+    while (syncRunRef.current.active) await new Promise((resolve) => setTimeout(resolve, 100))
+  }
 
   // Core Cloudflare Sync handler. One run at a time; a request made during a run repeats it afterwards
   const syncWithCloud = useCallback(
@@ -205,9 +226,11 @@ export function App() {
         }
         setLastSyncTime(updatedAt)
         succeeded = true
-      } catch (err: any) {
+      } catch (err) {
         console.warn('Sync error:', err)
-        setSyncError(err.message || 'Sync failed')
+        const code = err instanceof SyncError ? err.code : 'server'
+        setSyncError(code)
+        if (code === 'deleted') forgetSync()
       } finally {
         const { again } = syncRunRef.current
         syncRunRef.current = { active: false, again: false }
@@ -246,28 +269,45 @@ export function App() {
 
   const handleConnectSyncKey = async (key: string) => {
     triggerHaptic('medium')
+    clearTimeout(autoSyncTimeoutRef.current)
+    await waitForSync()
     // Trips already on this device are added to the cloud ones, not replaced
     if (await syncWithCloud(key, true)) {
       setSyncKey(key)
       setAutoSync(true)
       saveSyncPreferences(key, true, Date.now())
     }
+    setPendingSyncKey(null)
   }
 
   const handleToggleAutoSync = (enabled: boolean) => {
     setAutoSync(enabled)
     if (syncKey) {
-      saveSyncPreferences(syncKey, enabled, lastSyncTime)
+      saveSyncPreferences(syncKey, enabled, lastSyncTime ?? undefined)
     }
     triggerHaptic('light')
   }
 
   const handleDisconnectSync = () => {
-    setSyncKey(null)
-    setLastSyncTime(null)
-    saveSyncPreferences(null, false, null)
-    syncBaseStore.clear().catch(() => {})
+    forgetSync()
     triggerHaptic('warning')
+  }
+
+  const handleDeleteCloudData = async () => {
+    if (!syncKey) return
+    clearTimeout(autoSyncTimeoutRef.current)
+    await waitForSync()
+    setIsSyncing(true)
+    setSyncError(null)
+    try {
+      await deleteCloudData(syncKey)
+      handleDisconnectSync()
+    } catch (err) {
+      console.warn('Cloud data was not deleted:', err)
+      setSyncError(err instanceof SyncError ? err.code : 'server')
+    } finally {
+      setIsSyncing(false)
+    }
   }
 
   // Active profile trips
@@ -325,12 +365,15 @@ export function App() {
   }, [summary.hasOverstay, isResidentMode])
 
   // Language Selection
-  const handleSelectLanguage = (newLang: Language) => {
-    setLang(newLang)
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('schengen_language', newLang)
-    }
+  const handleSelectLanguage = async (newLang: Language) => {
     triggerHaptic('light')
+    try {
+      await loadLanguage(newLang)
+      setLang(newLang)
+      saveLanguage(newLang)
+    } catch (err) {
+      console.warn('Language is unavailable offline:', err)
+    }
   }
 
   // Profile operations
@@ -500,21 +543,16 @@ export function App() {
         id: 'sample_1',
         entryDate: toDateString(trip1Start),
         exitDate: toDateString(trip1End),
-        title: lang === 'uk' ? 'Італія (Рим, Флоренція)' : 'Italy (Rome, Florence)',
-        places: [
-          { country: 'IT', city: lang === 'uk' ? 'Рим' : 'Rome' },
-          { country: 'IT', city: lang === 'uk' ? 'Флоренція' : 'Florence' },
-        ],
-        notes: lang === 'uk' ? 'Відпустка 15 днів' : 'Vacation 15 days',
+        title: countryName('IT', lang),
+        places: [{ country: 'IT', city: 'Roma' }],
         isPlanned: false,
       },
       {
         id: 'sample_2',
         entryDate: toDateString(trip2Start),
         exitDate: toDateString(trip2End),
-        title: lang === 'uk' ? 'Німеччина (Берлін)' : 'Germany (Berlin)',
-        places: [{ country: 'DE', city: lang === 'uk' ? 'Берлін' : 'Berlin' }],
-        notes: lang === 'uk' ? 'Конференція 21 день' : 'Conference & stay 21 days',
+        title: countryName('DE', lang),
+        places: [{ country: 'DE', city: 'Berlin' }],
         isPlanned: false,
       },
     ]
@@ -525,6 +563,21 @@ export function App() {
   const handleClearAll = () => {
     triggerHaptic('error')
     updateCurrentProfileTrips(() => [])
+  }
+
+  if (isUnreadable) {
+    return (
+      <main role="alert" className="min-h-[100dvh] flex flex-col items-center justify-center gap-4 p-6 text-center">
+        <h1 className="text-xl font-bold text-white">{t.storageErrorTitle}</h1>
+        <p className="max-w-md text-sm text-slate-300 leading-relaxed">{t.storageErrorDesc}</p>
+        <button
+          onClick={() => window.location.reload()}
+          className="min-h-[44px] px-6 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-bold text-white active:scale-95 transition-all"
+        >
+          {t.retryBtn}
+        </button>
+      </main>
+    )
   }
 
   return (
@@ -545,6 +598,16 @@ export function App() {
         onOpenBackupModal={() => setIsBackupModalOpen(true)}
         onOpenInfoModal={() => setIsInfoModalOpen(true)}
       />
+
+      {isSaveFailing && (
+        <button
+          role="alert"
+          onClick={() => setIsBackupModalOpen(true)}
+          className="mx-3.5 mt-3 min-h-[44px] p-3 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-sm font-semibold text-amber-200 text-left"
+        >
+          {t.saveFailed}
+        </button>
+      )}
 
       {/* Blocks are placed by .home-grid in index.css: stacked on phones, up to three columns on desktops */}
       <main className="flex-1 max-w-[1500px] w-full mx-auto px-3.5 sm:px-6 pt-2 sm:pt-6 pb-8 home-grid">
@@ -666,7 +729,6 @@ export function App() {
                 lang={lang}
                 t={t}
                 isResidentMode={isResidentMode}
-                countryName={countryObj.name}
                 home={home}
                 onAddTrip={handleAddTrip}
                 onEditTrip={handleEditTrip}
@@ -721,7 +783,7 @@ export function App() {
         <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs text-slate-400 pt-1">
           <button
             onClick={() => setIsInfoModalOpen(true)}
-            className="text-blue-400 hover:text-blue-300 underline underline-offset-2 transition-colors cursor-pointer"
+            className="text-blue-400 hover:text-blue-300 underline underline-offset-2 transition-colors cursor-pointer min-h-[44px]"
           >
             {t.disclaimerTitle} & {t.aboutRule}
           </button>
@@ -730,7 +792,7 @@ export function App() {
             href="https://ec.europa.eu/assets/home-affairs/schengen-calculator/"
             target="_blank"
             rel="noopener noreferrer"
-            className="hover:text-slate-200 inline-flex items-center gap-1 transition-colors text-slate-400"
+            className="hover:text-slate-200 inline-flex items-center min-h-[44px] gap-1 transition-colors text-slate-400"
           >
             <span>{t.officialEuCalculatorLink}</span>
             <ExternalLink className="w-3 h-3 text-slate-500" />
@@ -740,14 +802,14 @@ export function App() {
             href="https://github.com/Naykitin/schengen-visa-calculator"
             target="_blank"
             rel="noopener noreferrer"
-            className="hover:text-slate-200 inline-flex items-center gap-1 transition-colors text-slate-400"
+            className="hover:text-slate-200 inline-flex items-center min-h-[44px] gap-1 transition-colors text-slate-400"
           >
             <span>GitHub</span>
             <ExternalLink className="w-3 h-3 text-slate-500" />
           </a>
         </div>
 
-        <p className="text-[10px] text-slate-500 pt-1">
+        <p className="text-[11px] text-slate-500 pt-1">
           Naymad by <a href="https://github.com/Naykitin" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-slate-200 underline">Naykitin</a> • {t.allRightsReserved}
         </p>
       </footer>
@@ -777,7 +839,7 @@ export function App() {
             lang={lang}
             t={t}
             isResidentMode={isResidentMode}
-            countryName={countryObj.name}
+            countryName={countryName(countryObj.code, lang)}
             home={home}
             onClose={() => {
               setIsTripModalOpen(false)
@@ -793,6 +855,7 @@ export function App() {
           <BackupModal
             isOpen={isBackupModalOpen}
             data={appData}
+            lang={lang}
             t={t}
             onClose={() => setIsBackupModalOpen(false)}
             onImportData={(updatedData) => setAppData(updatedData)}
@@ -823,7 +886,16 @@ export function App() {
             isSyncing={isSyncing}
             syncError={syncError}
             t={t}
-            onClose={() => setIsSyncModalOpen(false)}
+            pendingKey={pendingSyncKey}
+            onDeclinePending={() => {
+              setPendingSyncKey(null)
+              setIsSyncModalOpen(false)
+            }}
+            onDeleteCloudData={handleDeleteCloudData}
+            onClose={() => {
+              setPendingSyncKey(null)
+              setIsSyncModalOpen(false)
+            }}
             onEnableNewSyncKey={handleEnableNewSyncKey}
             onConnectSyncKey={handleConnectSyncKey}
             onToggleAutoSync={handleToggleAutoSync}

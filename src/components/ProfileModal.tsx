@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { Check, Plus, Trash2, User, Users, X } from 'lucide-react'
 import type { AppStorageData, Profile, ProfileMode } from '../lib/storage'
 import { PROFILE_COLORS, EU_COUNTRIES } from '../lib/storage'
+import { countryName } from '../lib/countries'
 import type { Language, TranslationDictionary } from '../lib/i18n'
 import { triggerHaptic } from '../lib/haptics'
 import { HomeEditor } from './HomeEditor'
@@ -80,7 +81,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in">
       {/* Backdrop overlay for outside tap dismissal */}
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
 
@@ -100,14 +101,15 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 {t.profilesTitle}
               </h3>
               <p className="text-xs text-slate-400 truncate">
-                Schengen Visitors & EU Residents (All 27 EU Member States)
+                {t.profilesSubtitle}
               </p>
             </div>
           </div>
 
           <button
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition-colors shrink-0 ml-2"
+            aria-label={t.mapClose}
+            className="w-11 h-11 -mr-2 flex items-center justify-center text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition-colors shrink-0 ml-2"
           >
             <X className="w-5 h-5" />
           </button>
@@ -154,20 +156,13 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                       <h4 className="text-sm font-bold text-slate-100 flex items-center gap-2">
                         {profile.name}
                         {isActive && (
-                          <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/40">
-                            Active
+                          <span className="text-[11px] font-semibold uppercase px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/40">
+                            {t.activeBadge}
                           </span>
                         )}
                       </h4>
                       <p className="text-[11px] text-slate-400 mt-0.5">
-                        {profile.trips.length}{' '}
-                        {isResident
-                          ? profile.trips.length === 1
-                            ? 'absence recorded'
-                            : 'absences recorded'
-                          : profile.trips.length === 1
-                          ? 'trip recorded'
-                          : 'trips recorded'}
+                        {t.tripsRecorded(profile.trips.length)}
                       </p>
                     </div>
                   </div>
@@ -176,7 +171,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     {data.profiles.length > 1 && (
                       <button
                         onClick={() => handleDelete(profile.id)}
-                        className="p-1.5 text-slate-500 hover:text-rose-400 rounded-lg hover:bg-slate-800 transition-colors"
+                        aria-label={t.deleteProfile}
+                        className="w-11 h-11 flex items-center justify-center text-slate-500 hover:text-rose-400 rounded-lg hover:bg-slate-800 transition-colors"
                         title={t.deleteProfile}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -203,19 +199,19 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                           onUpdateProfile(profile.id, { country: e.target.value })
                           triggerHaptic('light')
                         }}
-                        className="bg-slate-900 border border-emerald-500/40 hover:border-emerald-400 text-emerald-300 text-[11px] font-semibold rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+                        className="bg-slate-900 border border-emerald-500/40 hover:border-emerald-400 text-emerald-300 text-base sm:text-xs font-semibold rounded-lg px-2 min-h-[44px] sm:min-h-[36px] focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
                         title={t.homeCountryLabel}
                       >
                         {EU_COUNTRIES.map((c) => (
                           <option key={c.code} value={c.code} className="bg-slate-900 text-slate-200">
-                            {c.flag} {c.name}
+                            {c.flag} {countryName(c.code, lang)}
                           </option>
                         ))}
                       </select>
                     ) : (
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-500/10 text-blue-300 border border-blue-500/30 text-[11px] font-medium">
                         <span>🇪🇺</span>
-                        <span>Schengen Visitor (90/180)</span>
+                        <span>{t.visitorBadge}</span>
                       </span>
                     )}
                   </div>
@@ -223,7 +219,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   <button
                     type="button"
                     onClick={() => toggleProfileMode(profile)}
-                    className="text-[11px] text-slate-400 hover:text-slate-200 underline underline-offset-2 transition-colors"
+                    className="text-[11px] text-slate-400 hover:text-slate-200 underline underline-offset-2 transition-colors min-h-[44px]"
                   >
                     {isResident ? t.switchToSchengenBtn : t.switchToResidentBtn}
                   </button>
@@ -278,8 +274,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   <p className="text-xs font-bold flex items-center gap-1">
                     <span>🇪🇺</span> {t.modeSchengen}
                   </p>
-                  <p className="text-[10px] text-slate-400 mt-0.5 line-clamp-1">
-                    90/180 Visitor
+                  <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
+                    {t.visitorShort}
                   </p>
                 </button>
 
@@ -295,8 +291,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   <p className="text-xs font-bold flex items-center gap-1">
                     <span>🌍</span> {t.modeResident}
                   </p>
-                  <p className="text-[10px] text-slate-400 mt-0.5 line-clamp-1">
-                    183d Tax & Absences
+                  <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">
+                    {t.residentShort}
                   </p>
                 </button>
               </div>
@@ -311,11 +307,11 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 <select
                   value={selectedCountry}
                   onChange={(e) => setSelectedCountry(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-700 text-slate-200 text-xs rounded-xl px-3 py-2 focus:outline-none focus:border-blue-500"
+                  className="w-full bg-slate-900 border border-slate-700 text-slate-200 text-base sm:text-xs rounded-xl px-3 min-h-[44px] focus:outline-none focus:border-blue-500"
                 >
                   {EU_COUNTRIES.map((c) => (
                     <option key={c.code} value={c.code}>
-                      {c.flag} {c.name} ({c.code})
+                      {c.flag} {countryName(c.code, lang)}
                     </option>
                   ))}
                 </select>
@@ -324,14 +320,16 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
 
             {/* Color selection */}
             <div>
-              <label className="block text-[11px] font-medium text-slate-400 mb-1.5">Color</label>
+              <label className="block text-[11px] font-medium text-slate-400 mb-1.5">{t.colorLabel}</label>
               <div className="flex items-center gap-2">
                 {PROFILE_COLORS.map((c) => (
                   <button
                     type="button"
                     key={c.id}
                     onClick={() => setSelectedColor(c.id)}
-                    className={`w-7 h-7 rounded-xl ${c.bg} flex items-center justify-center transition-all ${
+                    aria-label={c.id}
+                    aria-pressed={selectedColor === c.id}
+                    className={`w-10 h-10 rounded-xl ${c.bg} flex items-center justify-center transition-all ${
                       selectedColor === c.id ? 'ring-2 ring-white ring-offset-2 ring-offset-slate-950 scale-110' : 'opacity-70 hover:opacity-100'
                     }`}
                   >
@@ -345,13 +343,13 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               <button
                 type="button"
                 onClick={() => setIsAdding(false)}
-                className="flex-1 py-2 rounded-xl border border-slate-700 text-xs font-semibold text-slate-300 hover:bg-slate-800 cursor-pointer"
+                className="flex-1 min-h-[44px] rounded-xl border border-slate-700 text-xs font-semibold text-slate-300 hover:bg-slate-800 cursor-pointer"
               >
                 {t.cancelBtn}
               </button>
               <button
                 type="submit"
-                className="flex-1 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white shadow-md shadow-blue-600/30 cursor-pointer"
+                className="flex-1 min-h-[44px] rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white shadow-md shadow-blue-600/30 cursor-pointer"
               >
                 {t.saveBtn}
               </button>

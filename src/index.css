@@ -124,6 +124,20 @@
   }
 }
 
+/* A phone on its side: more height for the map, and its controls go to the corners */
+@media (max-height: 500px) and (orientation: landscape) {
+  .home-map {
+    height: calc(100svh - 6rem);
+    min-height: 220px;
+  }
+  .map-top {
+    align-items: flex-start;
+  }
+  .map-bottom {
+    align-items: flex-end;
+  }
+}
+
 /* Dual-Screen & Foldable support (e.g. Surface Duo, Foldables in dual-screen mode) */
 @media (horizontal-viewport-segments: 2), (screen-spanning: single-fold-vertical) {
   .home-grid {

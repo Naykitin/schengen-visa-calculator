@@ -1,5 +1,6 @@
 import { get, set } from 'idb-keyval'
 import type { Trip } from './schengen'
+import { toDateString } from './schengen'
 import type { TripPlace } from './countries'
 import { sanitizePlaces } from './countries'
 import { MAX_VISITED } from './visited'
@@ -108,100 +109,105 @@ function restoreProfileText(profile: Profile): Profile {
   }
 }
 
-/**
- * Load app storage data with multi-profile and legacy migration
- */
-export async function loadAppStorage(defaultName: string = 'My Passport'): Promise<AppStorageData> {
-  try {
-    // 1. Try to load v2 multi-profile data from IndexedDB
-    const data = await get<AppStorageData>(STORAGE_PROFILES_KEY)
-    if (data && Array.isArray(data.profiles) && data.profiles.length > 0) {
-      const sanitizedProfiles: Profile[] = data.profiles.map(p => ({
-        ...restoreProfileText(p),
-        mode: (p.mode === 'eu_resident' ? 'eu_resident' : 'schengen') as ProfileMode,
-        country: p.country || 'ES',
-        taxTargetDays: p.taxTargetDays || 183,
-        customAbsenceLimit: p.customAbsenceLimit || 182,
-      }))
-      return { ...data, profiles: sanitizedProfiles }
-    }
+/** Browser storage could not be read. The data may still be there, so nothing must be written over it */
+export class StorageReadError extends Error {}
 
-    // 2. Try localStorage for v2
-    const localV2 = localStorage.getItem(STORAGE_PROFILES_KEY)
-    if (localV2) {
-      const parsed = safeJsonParse(localV2)
-      if (parsed && Array.isArray(parsed.profiles) && parsed.profiles.length > 0) {
-        const sanitizedProfiles: Profile[] = parsed.profiles.map((p: any) => ({
-          ...restoreProfileText(p),
-          mode: (p.mode === 'eu_resident' ? 'eu_resident' : 'schengen') as ProfileMode,
-          country: p.country || 'ES',
-          taxTargetDays: p.taxTargetDays || 183,
-          customAbsenceLimit: p.customAbsenceLimit || 182,
-        }))
-        const completeData = { ...parsed, profiles: sanitizedProfiles }
-        await set(STORAGE_PROFILES_KEY, completeData)
-        return completeData
-      }
-    }
+const MIRROR_IS_NEWER_KEY = 'schengen_mirror_is_newer'
 
-    // 3. Migrate from legacy v1 trips if available
-    const legacyTrips = await get<Trip[]>(LEGACY_TRIPS_KEY)
-    const localLegacy = localStorage.getItem(LEGACY_TRIPS_KEY)
-    const tripsToMigrate: Trip[] = Array.isArray(legacyTrips)
-      ? legacyTrips
-      : localLegacy
-      ? safeJsonParse(localLegacy)
-      : []
-
-    const initialData: AppStorageData = {
-      version: '2.1',
-      activeProfileId: DEFAULT_PROFILE_ID,
-      profiles: [
-        {
-          id: DEFAULT_PROFILE_ID,
-          name: sanitizeString(defaultName, 50),
-          color: 'blue',
-          mode: 'schengen',
-          country: 'ES',
-          taxTargetDays: 183,
-          customAbsenceLimit: 182,
-          trips: Array.isArray(tripsToMigrate) ? sanitizeTripsList(tripsToMigrate) : [],
-        },
-      ],
-    }
-
-    await saveAppStorage(initialData)
-    return initialData
-  } catch (err) {
-    console.error('Failed to load storage, returning default state:', err)
-    return {
-      version: '2.1',
-      activeProfileId: DEFAULT_PROFILE_ID,
-      profiles: [
-        {
-          id: DEFAULT_PROFILE_ID,
-          name: sanitizeString(defaultName, 50),
-          color: 'blue',
-          mode: 'schengen',
-          country: 'ES',
-          taxTargetDays: 183,
-          customAbsenceLimit: 182,
-          trips: [],
-        },
-      ],
+/** Safari sometimes drops the IndexedDB connection for a moment, so one failure proves nothing */
+async function readIndexedDb<T>(key: string): Promise<T | undefined> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await get<T>(key)
+    } catch (err) {
+      if (attempt === 3) throw err
+      await new Promise((resolve) => setTimeout(resolve, 150 * attempt))
     }
   }
 }
 
+function restoreData(data: AppStorageData | null | undefined): AppStorageData | null {
+  if (!data || !Array.isArray(data.profiles) || data.profiles.length === 0) return null
+  return {
+    ...data,
+    profiles: data.profiles.map((p) => ({
+      ...restoreProfileText(p),
+      mode: (p.mode === 'eu_resident' ? 'eu_resident' : 'schengen') as ProfileMode,
+      country: p.country || 'ES',
+      taxTargetDays: p.taxTargetDays || 183,
+      customAbsenceLimit: p.customAbsenceLimit || 182,
+    })),
+  }
+}
+
+function readMirror(): AppStorageData | null {
+  try {
+    const text = localStorage.getItem(STORAGE_PROFILES_KEY)
+    return text ? restoreData(safeJsonParse(text)) : null
+  } catch (err) {
+    console.warn('Could not read the storage mirror:', err)
+    return null
+  }
+}
+
 /**
- * Save multi-profile app data to both IndexedDB and localStorage mirror
+ * Load app storage data with multi-profile and legacy migration. `isNew` means that nothing was stored on
+ * this device. Throws StorageReadError when that cannot be told, and the caller must not save anything.
  */
-export async function saveAppStorage(data: AppStorageData): Promise<void> {
+export async function loadAppStorage(defaultName: string = 'My Passport'): Promise<{ data: AppStorageData; isNew: boolean }> {
+  const mirror = readMirror()
+  let legacyTrips: Trip[] | undefined
+  try {
+    const stored = restoreData(await readIndexedDb<AppStorageData>(STORAGE_PROFILES_KEY))
+    if (stored && !(mirror && localStorage.getItem(MIRROR_IS_NEWER_KEY))) return { data: stored, isNew: false }
+    if (!mirror) legacyTrips = await readIndexedDb<Trip[]>(LEGACY_TRIPS_KEY)
+  } catch (err) {
+    if (!mirror) throw new StorageReadError(String(err))
+    console.warn('IndexedDB is unavailable, using the mirror:', err)
+  }
+  if (mirror) return { data: mirror, isNew: false }
+
+  const localLegacy = localStorage.getItem(LEGACY_TRIPS_KEY)
+  const trips = Array.isArray(legacyTrips) ? legacyTrips : localLegacy ? safeJsonParse(localLegacy) : []
+  const data: AppStorageData = {
+    version: '2.1',
+    activeProfileId: DEFAULT_PROFILE_ID,
+    profiles: [
+      {
+        id: DEFAULT_PROFILE_ID,
+        name: sanitizeString(defaultName, 50),
+        color: 'blue',
+        mode: 'schengen',
+        country: 'ES',
+        taxTargetDays: 183,
+        customAbsenceLimit: 182,
+        trips: Array.isArray(trips) ? sanitizeTripsList(trips) : [],
+      },
+    ],
+  }
+  return { data, isNew: data.profiles[0].trips.length === 0 }
+}
+
+/**
+ * Save multi-profile app data to both IndexedDB and localStorage mirror. Returns false when neither worked
+ */
+export async function saveAppStorage(data: AppStorageData): Promise<boolean> {
+  let mirrored = false
+  try {
+    localStorage.setItem(STORAGE_PROFILES_KEY, JSON.stringify(data))
+    // Until IndexedDB has the same data, the mirror is the one to trust
+    localStorage.setItem(MIRROR_IS_NEWER_KEY, '1')
+    mirrored = true
+  } catch (err) {
+    console.error('Failed to save the storage mirror:', err)
+  }
   try {
     await set(STORAGE_PROFILES_KEY, data)
-    localStorage.setItem(STORAGE_PROFILES_KEY, JSON.stringify(data))
+    localStorage.removeItem(MIRROR_IS_NEWER_KEY)
+    return true
   } catch (err) {
     console.error('Failed to save app storage:', err)
+    return mirrored
   }
 }
 
@@ -213,7 +219,7 @@ export function exportBackupData(data: AppStorageData): void {
   const blob = new Blob([jsonString], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
 
-  const dateStr = new Date().toISOString().slice(0, 10)
+  const dateStr = toDateString(new Date())
   const link = document.createElement('a')
   link.href = url
   link.download = `schengen-suite-backup-${dateStr}.json`
@@ -288,7 +294,7 @@ export function parseBackupJson(jsonContent: string, currentData: AppStorageData
 
 export function sanitizeTripsList(rawList: any[]): Trip[] {
   const validTrips: Trip[] = []
-  const todayStr = new Date().toISOString().slice(0, 10)
+  const todayStr = toDateString(new Date())
 
   for (const item of rawList) {
     if (!isValidDateString(item.entryDate)) continue

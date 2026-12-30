@@ -34,7 +34,7 @@ An open-source, privacy-first web application and PWA by [@Naykitin](https://git
 - **Interactive Calendar:** Visual month-by-month view with touch swipe navigation between months, color-coded markers for completed trips, planned trips, and overstay warnings.
 - **Multi-Profile & Multi-Passport Support:** Track multiple passports, family members, or residence permits with separate color tags and isolated trip calculations.
 - **Multi-Device Cloud Sync (Cloudflare D1):**
-  - Instant pairing between phone and laptop via a high-entropy secret sync key or 1-click URL (`?sync=...`).
+  - Instant pairing between phone and laptop via a secret sync key, a QR code or a link (`#sync=...`). Data is encrypted on the device (AES-GCM), so the server cannot read it.
   - Anti-bruteforce progressive cooldown and client debounce protection.
   - Zero-Knowledge approach: No accounts, no emails, no passwords.
   - Powered by serverless Cloudflare Pages Functions and Cloudflare D1 SQLite database.

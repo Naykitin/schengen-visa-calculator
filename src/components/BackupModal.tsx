@@ -1,9 +1,11 @@
 import React, { useRef, useState, useEffect } from 'react'
 import {
   AlertTriangle,
+  CalendarDays,
   Check,
   Cloud,
   Download,
+  FileText,
   HardDrive,
   Info,
   RefreshCw,
@@ -12,7 +14,14 @@ import {
   X,
 } from 'lucide-react'
 import type { AppStorageData } from '../lib/storage'
-import type { TranslationDictionary } from '../lib/i18n'
+import type { Language, TranslationDictionary } from '../lib/i18n'
+import { getDateLocale } from '../lib/i18n'
+import { calendarFile, tripEvents } from '../lib/calendarFile'
+import { awayPlaces, countryName } from '../lib/countries'
+import { shareOrDownload } from '../lib/files'
+import type { Trip } from '../lib/schengen'
+import { calculateSchengenSummary, getTripDuration, toDateString } from '../lib/schengen'
+import { format, parseISO } from 'date-fns'
 import {
   exportAllDataToJson,
   parseBackupJson,
@@ -23,6 +32,7 @@ import { triggerHaptic } from '../lib/haptics'
 interface BackupModalProps {
   isOpen: boolean
   data: AppStorageData
+  lang: Language
   t: TranslationDictionary
   onClose: () => void
   onImportData: (data: AppStorageData) => void
@@ -32,6 +42,7 @@ interface BackupModalProps {
 export const BackupModal: React.FC<BackupModalProps> = ({
   isOpen,
   data,
+  lang,
   t,
   onClose,
   onImportData,
@@ -72,6 +83,49 @@ export const BackupModal: React.FC<BackupModalProps> = ({
 
   if (!isOpen) return null
 
+  const profile = data.profiles.find((p) => p.id === data.activeProfileId) ?? data.profiles[0]
+  const isResident = profile.mode === 'eu_resident'
+  const trips = [...profile.trips].sort((a, b) => a.entryDate.localeCompare(b.entryDate))
+  const placeText = (trip: Trip) =>
+    awayPlaces(trip.places, profile.home)
+      .map((p) => (p.city ? `${p.city} (${countryName(p.country, lang)})` : countryName(p.country, lang)))
+      .join(', ') || (trip.title ?? '').replace(/[\u{1f1e6}-\u{1f1ff}]/gu, '').trim()
+
+  const handleCalendar = () => {
+    triggerHaptic('medium')
+    const fallback = isResident ? t.defaultAbsenceTitle : t.defaultTripTitle
+    const events = tripEvents(trips, toDateString(new Date()), (trip) => trip.title || placeText(trip) || fallback)
+    shareOrDownload(calendarFile(events, 'naymad-trips.ics'))
+  }
+
+  const handlePdf = async () => {
+    triggerHaptic('medium')
+    const today = toDateString(new Date())
+    const show = (date: string) => format(parseISO(date), 'd MMM yyyy', { locale: getDateLocale(lang) })
+    try {
+      const { tripTablePdf } = await import('../lib/pdfFile')
+      const file = await tripTablePdf(
+        {
+          title: isResident ? t.abroadTripListTitle : t.pdfTitle,
+          lines: [profile.name, t.pdfAsOf(show(today)), ...(isResident ? [] : [t.pdfUsed(calculateSchengenSummary(trips, today).daysUsedInWindow)])],
+          head: isResident ? [t.colExit, t.colEntry, t.colDays, t.colPlace] : [t.colEntry, t.colExit, t.colDays, t.colPlace],
+          rows: trips.map((trip) => [
+            show(trip.entryDate),
+            trip.ongoing ? t.presentDate : show(trip.exitDate),
+            String(getTripDuration(trip.entryDate, trip.exitDate, trip.ongoing)),
+            [placeText(trip), trip.isPlanned || trip.entryDate > today ? `(${t.plannedBadge})` : ''].filter(Boolean).join(' '),
+          ]),
+          footer: t.disclaimerShort,
+        },
+        `naymad-trips-${today}.pdf`
+      )
+      await shareOrDownload(file)
+    } catch (err) {
+      console.warn('PDF failed:', err)
+      setImportStatus(t.exportFailed)
+    }
+  }
+
   const handleExport = () => {
     exportAllDataToJson(data)
     triggerHaptic('medium')
@@ -90,9 +144,10 @@ export const BackupModal: React.FC<BackupModalProps> = ({
         triggerHaptic('medium')
         setImportStatus(t.importSuccess(updatedData.profiles.reduce((acc, p) => acc + p.trips.length, 0)))
         setTimeout(() => setImportStatus(null), 3000)
-      } catch (err: any) {
+      } catch (err) {
+        console.warn('Import failed:', err)
         triggerHaptic('error')
-        setImportStatus(t.importError(err.message || 'Invalid JSON file'))
+        setImportStatus(t.importError(t.invalidFile))
       }
     }
     reader.readAsText(file)
@@ -132,11 +187,11 @@ export const BackupModal: React.FC<BackupModalProps> = ({
           hint: t.persistenceDeniedHint,
         })
       }
-    } catch (err: any) {
+    } catch (err) {
       console.warn('Could not request persistent storage:', err)
       setPersistenceFeedback({
         type: 'warning',
-        message: err.message || 'Browser declined persistence request',
+        message: t.browserPersistenceStandard,
         hint: t.persistenceDeniedHint,
       })
     } finally {
@@ -145,7 +200,7 @@ export const BackupModal: React.FC<BackupModalProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in">
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
       <div className="bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-3xl w-full max-w-lg shadow-2xl relative max-h-[85dvh] sm:max-h-[90vh] flex flex-col overflow-hidden animate-slide-up sm:animate-fade-in z-10">
         <div className="w-10 h-1.5 bg-slate-700/80 rounded-full mx-auto mt-2.5 mb-1 sm:hidden shrink-0" />
@@ -159,7 +214,8 @@ export const BackupModal: React.FC<BackupModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition-colors shrink-0 ml-2"
+            aria-label={t.mapClose}
+            className="w-11 h-11 -mr-2 flex items-center justify-center text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition-colors shrink-0 ml-2"
           >
             <X className="w-5 h-5" />
           </button>
@@ -176,10 +232,10 @@ export const BackupModal: React.FC<BackupModalProps> = ({
           <div className="space-y-2">
             <div className="p-3.5 bg-slate-950/60 border border-slate-800 rounded-2xl flex items-center justify-between gap-3">
               <div className="space-y-0.5 min-w-0">
-                <span className="text-xs font-semibold text-slate-200 block truncate">
+                <span className="text-xs font-semibold text-slate-200 block">
                   {t.browserPersistenceTitle}
                 </span>
-                <span className="text-[11px] text-slate-400 block truncate">
+                <span className="text-[11px] text-slate-400 block">
                   {isPersisted ? t.browserPersistenceActive : t.browserPersistenceStandard}
                 </span>
               </div>
@@ -189,7 +245,7 @@ export const BackupModal: React.FC<BackupModalProps> = ({
                   type="button"
                   onClick={handleRequestPersistence}
                   disabled={isRequestingPersistence}
-                  className="flex items-center gap-1.5 text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-blue-400 px-3 py-1.5 rounded-xl border border-slate-700 transition-all min-h-[36px] shrink-0 active:scale-95"
+                  className="flex items-center gap-1.5 text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-blue-400 px-3 py-1.5 rounded-xl border border-slate-700 transition-all min-h-[44px] shrink-0 active:scale-95"
                 >
                   {isRequestingPersistence ? (
                     <>
@@ -239,7 +295,7 @@ export const BackupModal: React.FC<BackupModalProps> = ({
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-bold text-slate-300">{t.fileBackupSectionTitle}</h4>
               <span className="text-[11px] text-slate-500">
-                {data.profiles.length} profiles · {totalTripsCount} trips
+                {t.profilesRecorded(data.profiles.length)} · {t.tripsRecorded(totalTripsCount)}
               </span>
             </div>
 
@@ -271,6 +327,27 @@ export const BackupModal: React.FC<BackupModalProps> = ({
             />
           </div>
 
+          {/* Files for other people and apps */}
+          <div className="space-y-2.5">
+            <h4 className="text-xs font-bold text-slate-300">{t.exportTripsTitle}</h4>
+            <div className="grid grid-cols-2 gap-3">
+              {([
+                [t.exportPdfBtn, FileText, handlePdf],
+                [t.exportCalendarBtn, CalendarDays, handleCalendar],
+              ] as const).map(([label, Icon, onClick]) => (
+                <button
+                  key={label}
+                  onClick={onClick}
+                  disabled={trips.length === 0}
+                  className="flex items-center justify-center gap-2 p-3 bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 disabled:opacity-40 rounded-2xl text-xs font-semibold text-slate-200 transition-all min-h-[44px]"
+                >
+                  <Icon className="w-4 h-4 text-blue-400" />
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Cloudflare Sync Teaser */}
           <div className="p-4 bg-gradient-to-br from-blue-950/20 to-indigo-950/30 border border-indigo-500/20 rounded-2xl space-y-1.5">
             <div className="flex items-center gap-2 text-indigo-300 text-xs font-bold">
@@ -297,13 +374,13 @@ export const BackupModal: React.FC<BackupModalProps> = ({
                       setConfirmClear(false)
                       onClose()
                     }}
-                    className="flex-1 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-semibold min-h-[40px]"
+                    className="flex-1 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-semibold min-h-[44px]"
                   >
                     {t.confirmClearAllBtn}
                   </button>
                   <button
                     onClick={() => setConfirmClear(false)}
-                    className="flex-1 py-2 bg-slate-800 text-slate-300 rounded-xl text-xs font-medium min-h-[40px]"
+                    className="flex-1 py-2 bg-slate-800 text-slate-300 rounded-xl text-xs font-medium min-h-[44px]"
                   >
                     {t.cancelBtn}
                   </button>
@@ -313,7 +390,7 @@ export const BackupModal: React.FC<BackupModalProps> = ({
               <button
                 onClick={() => setConfirmClear(true)}
                 disabled={totalTripsCount === 0}
-                className="text-xs text-rose-400/80 hover:text-rose-300 disabled:opacity-40 flex items-center gap-1.5 transition-colors py-1"
+                className="text-xs text-rose-400/80 hover:text-rose-300 disabled:opacity-40 flex items-center gap-1.5 transition-colors min-h-[44px]"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 {t.dangerZoneClearAll}

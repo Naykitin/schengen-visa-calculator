@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { Calendar, Check, Compass, Globe, Plane, X } from 'lucide-react'
 import type { Trip } from '../lib/schengen'
+import { toDateString } from '../lib/schengen'
 import type { Language, TranslationDictionary } from '../lib/i18n'
 import type { TripPlace } from '../lib/countries'
 import { countryFlag, countryName, sanitizePlaces } from '../lib/countries'
@@ -28,8 +29,8 @@ export const StartOngoingTripModal: React.FC<StartOngoingTripModalProps> = ({
   onClose,
   onStart,
 }) => {
-  const todayStr = new Date().toISOString().slice(0, 10)
-  const yesterdayStr = subDays(new Date(), 1).toISOString().slice(0, 10)
+  const todayStr = toDateString(new Date())
+  const yesterdayStr = toDateString(subDays(new Date(), 1))
 
   const [selectedCountry, setSelectedCountry] = useState('')
   const [customTitle, setCustomTitle] = useState('')
@@ -69,7 +70,7 @@ export const StartOngoingTripModal: React.FC<StartOngoingTripModalProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in">
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
       <div className="relative z-10 w-full sm:max-w-md bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[85dvh] sm:max-h-[90vh] flex flex-col overflow-hidden animate-slide-up sm:animate-fade-in">
         {/* Mobile Pull Bar Grabber */}
@@ -93,7 +94,8 @@ export const StartOngoingTripModal: React.FC<StartOngoingTripModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition-colors shrink-0 ml-2"
+            aria-label={t.mapClose}
+            className="w-11 h-11 -mr-2 flex items-center justify-center text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition-colors shrink-0 ml-2"
           >
             <X className="w-5 h-5" />
           </button>
@@ -120,14 +122,10 @@ export const StartOngoingTripModal: React.FC<StartOngoingTripModalProps> = ({
           <div>
             <input
               type="text"
-              placeholder={
-                lang === 'uk'
-                  ? 'Конкретне місто або мета (необовʼязково)'
-                  : 'City or purpose (optional, e.g. Berlin, Holiday)'
-              }
+              placeholder={t.cityOrPurposePlaceholder}
               value={customTitle}
               onChange={(e) => setCustomTitle(e.target.value)}
-              className="w-full h-10 bg-slate-950/70 border border-slate-800 rounded-xl px-3 text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-blue-500 transition-colors"
+              className="w-full h-11 bg-slate-950/70 border border-slate-800 rounded-xl px-3 text-base sm:text-xs text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-blue-500 transition-colors"
             />
           </div>
 
@@ -135,30 +133,30 @@ export const StartOngoingTripModal: React.FC<StartOngoingTripModalProps> = ({
           <div>
             <label className="block text-xs font-semibold text-slate-300 mb-1.5 flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5 text-emerald-400" />
-              <span>{isResidentMode ? (lang === 'uk' ? 'Дата виїзду' : 'Departure Date') : t.entryDateLabel}</span>
+              <span>{isResidentMode ? t.departureDateLabel : t.entryDateLabel}</span>
             </label>
             <div className="flex gap-2 mb-2">
               <button
                 type="button"
                 onClick={() => setEntryDate(todayStr)}
-                className={`flex-1 py-1 px-2.5 rounded-lg text-xs font-semibold border transition-all ${
+                className={`flex-1 min-h-[44px] px-2.5 rounded-lg text-xs font-semibold border transition-all ${
                   entryDate === todayStr
                     ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-sm'
                     : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
                 }`}
               >
-                {lang === 'uk' ? 'Сьогодні' : 'Today'}
+                {t.todayBtn}
               </button>
               <button
                 type="button"
                 onClick={() => setEntryDate(yesterdayStr)}
-                className={`flex-1 py-1 px-2.5 rounded-lg text-xs font-semibold border transition-all ${
+                className={`flex-1 min-h-[44px] px-2.5 rounded-lg text-xs font-semibold border transition-all ${
                   entryDate === yesterdayStr
                     ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-sm'
                     : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
                 }`}
               >
-                {lang === 'uk' ? 'Вчора' : 'Yesterday'}
+                {t.yesterdayBtn}
               </button>
             </div>
             <input
@@ -167,7 +165,7 @@ export const StartOngoingTripModal: React.FC<StartOngoingTripModalProps> = ({
               max={todayStr}
               value={entryDate}
               onChange={(e) => setEntryDate(e.target.value)}
-              className="w-full min-w-0 max-w-full block h-11 bg-slate-950 border border-slate-700 rounded-xl px-3 text-sm text-slate-100 focus:outline-none focus:border-blue-500 transition-colors"
+              className="w-full min-w-0 max-w-full block h-11 bg-slate-950 border border-slate-700 rounded-xl px-3 text-base sm:text-sm text-slate-100 focus:outline-none focus:border-blue-500 transition-colors"
             />
           </div>
 
@@ -181,7 +179,7 @@ export const StartOngoingTripModal: React.FC<StartOngoingTripModalProps> = ({
               placeholder={t.notesPlaceholder}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-blue-500 transition-colors resize-none"
+              className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-base sm:text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-blue-500 transition-colors resize-none"
             />
           </div>
         </form>
@@ -228,8 +226,8 @@ export const PickReturnDateModal: React.FC<PickReturnDateModalProps> = ({
   onClose,
   onConfirm,
 }) => {
-  const todayStr = new Date().toISOString().slice(0, 10)
-  const yesterdayStr = subDays(new Date(), 1).toISOString().slice(0, 10)
+  const todayStr = toDateString(new Date())
+  const yesterdayStr = toDateString(subDays(new Date(), 1))
   const [returnDate, setReturnDate] = useState(todayStr)
   const dateLocale = getDateLocale(lang)
 
@@ -262,7 +260,7 @@ export const PickReturnDateModal: React.FC<PickReturnDateModalProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in">
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
       <div className="relative z-10 w-full sm:max-w-md bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[85dvh] sm:max-h-[90vh] flex flex-col overflow-hidden animate-slide-up sm:animate-fade-in">
         {/* Mobile Pull Bar Grabber */}
@@ -279,18 +277,15 @@ export const PickReturnDateModal: React.FC<PickReturnDateModalProps> = ({
                 {t.returnDateModalTitle}
               </h3>
               <p className="text-xs text-slate-400 truncate">
-                {isResidentMode
-                  ? lang === 'uk'
-                    ? `Поїздка розпочалася: ${formattedEntry}`
-                    : `Trip started: ${formattedEntry}`
-                  : `Entered Schengen: ${formattedEntry}`}
+                {isResidentMode ? t.tripStartedOn(formattedEntry) : t.enteredOn(formattedEntry)}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition-colors shrink-0 ml-2"
+            aria-label={t.mapClose}
+            className="w-11 h-11 -mr-2 flex items-center justify-center text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition-colors shrink-0 ml-2"
           >
             <X className="w-5 h-5" />
           </button>
@@ -299,35 +294,31 @@ export const PickReturnDateModal: React.FC<PickReturnDateModalProps> = ({
         <form id="pick-return-date-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 overscroll-contain">
           <div>
             <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-              {isResidentMode
-                ? lang === 'uk'
-                  ? 'Коли ви повернулися до країни проживання?'
-                  : 'When did you return to your residence country?'
-                : 'When did you depart Schengen?'}
+              {isResidentMode ? t.whenReturned : t.whenDeparted}
             </label>
             <div className="flex gap-2 mb-2">
               <button
                 type="button"
                 onClick={() => setReturnDate(todayStr)}
-                className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold border transition-all ${
+                className={`flex-1 min-h-[44px] px-3 rounded-lg text-xs font-semibold border transition-all ${
                   returnDate === todayStr
                     ? 'bg-blue-500/20 text-blue-300 border-blue-500/40 shadow-sm'
                     : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
                 }`}
               >
-                {lang === 'uk' ? 'Сьогодні' : 'Today'}
+                {t.todayBtn}
               </button>
               {yesterdayStr >= minDate && (
                 <button
                   type="button"
                   onClick={() => setReturnDate(yesterdayStr)}
-                  className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold border transition-all ${
+                  className={`flex-1 min-h-[44px] px-3 rounded-lg text-xs font-semibold border transition-all ${
                     returnDate === yesterdayStr
                       ? 'bg-blue-500/20 text-blue-300 border-blue-500/40 shadow-sm'
                       : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
                   }`}
                 >
-                  {lang === 'uk' ? 'Вчора' : 'Yesterday'}
+                  {t.yesterdayBtn}
                 </button>
               )}
             </div>
@@ -338,7 +329,7 @@ export const PickReturnDateModal: React.FC<PickReturnDateModalProps> = ({
               max={todayStr}
               value={returnDate}
               onChange={(e) => setReturnDate(e.target.value)}
-              className="w-full min-w-0 max-w-full block h-11 bg-slate-950 border border-slate-700 rounded-xl px-3 text-sm text-slate-100 focus:outline-none focus:border-blue-500 transition-colors"
+              className="w-full min-w-0 max-w-full block h-11 bg-slate-950 border border-slate-700 rounded-xl px-3 text-base sm:text-sm text-slate-100 focus:outline-none focus:border-blue-500 transition-colors"
             />
           </div>
         </form>
