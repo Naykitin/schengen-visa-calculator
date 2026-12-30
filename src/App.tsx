@@ -4,6 +4,7 @@ import {
   Compass,
   ExternalLink,
   ListFilter,
+  MapPinned,
   Plus,
 } from 'lucide-react'
 import { Header } from './components/Header'
@@ -11,9 +12,13 @@ import { StatusCard } from './components/StatusCard'
 import { TripList } from './components/TripList'
 import { PlannerView } from './components/PlannerView'
 import { CalendarView } from './components/CalendarView'
+import { VisitedView } from './components/VisitedView'
 import type { Trip } from './lib/schengen'
+import type { TripPlace } from './lib/countries'
+import { countryName } from './lib/countries'
+import type { MapView } from './globe/data'
 import type { Language } from './lib/i18n'
-import { translations } from './lib/i18n'
+import { getTranslation, initialLanguage, loadLanguage, saveLanguage } from './lib/i18n'
 import {
   calculateSchengenSummary,
   toDateString,
@@ -29,16 +34,21 @@ import { triggerHaptic } from './lib/haptics'
 import { useNetworkStatus } from './lib/useNetworkStatus'
 import { useServiceWorker } from './lib/useServiceWorker'
 import {
+  SyncError,
+  deleteCloudData,
   extractSyncKeyFromUrl,
-  fetchRemoteVault,
   generateSyncKey,
   loadSyncPreferences,
-  pushLocalVault,
   saveSyncPreferences,
+  syncBaseStore,
+  synchronize,
 } from './lib/sync'
+import type { SyncErrorCode } from './lib/sync'
+import { mergeData } from './lib/syncMerge'
 import { subDays } from 'date-fns'
 
 // Lazy-loaded modal components for maximum initial load performance (Core Web Vitals)
+const TravelMap = lazy(() => import('./components/TravelMap').then((m) => ({ default: m.TravelMap })))
 const TripModal = lazy(() => import('./components/TripModal').then((m) => ({ default: m.TripModal })))
 const BackupModal = lazy(() => import('./components/BackupModal').then((m) => ({ default: m.BackupModal })))
 const ProfileModal = lazy(() => import('./components/ProfileModal').then((m) => ({ default: m.ProfileModal })))
@@ -65,24 +75,12 @@ const INITIAL_STORAGE: AppStorageData = {
 export function App() {
   const [appData, setAppData] = useState<AppStorageData>(INITIAL_STORAGE)
   const [isLoaded, setIsLoaded] = useState(false)
+  const [isUnreadable, setIsUnreadable] = useState(false)
+  const [isSaveFailing, setIsSaveFailing] = useState(false)
   
   // Internationalization: persistent language choice with browser fallback
-  const [lang, setLang] = useState<Language>(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('schengen_language') as Language
-      if (saved && ['en', 'uk', 'de', 'fr', 'pl'].includes(saved)) {
-        return saved
-      }
-      const nav = navigator.language?.toLowerCase() || ''
-      if (nav.startsWith('uk')) return 'uk'
-      if (nav.startsWith('de')) return 'de'
-      if (nav.startsWith('fr')) return 'fr'
-      if (nav.startsWith('pl')) return 'pl'
-    }
-    return 'en'
-  })
-
-  const t = translations[lang]
+  const [lang, setLang] = useState<Language>(initialLanguage)
+  const t = getTranslation(lang)
 
   // Network and Service Worker hooks
   const isOnline = useNetworkStatus()
@@ -93,13 +91,40 @@ export function App() {
   const [autoSync, setAutoSync] = useState<boolean>(true)
   const [lastSyncTime, setLastSyncTime] = useState<number | null>(null)
   const [isSyncing, setIsSyncing] = useState<boolean>(false)
-  const [syncError, setSyncError] = useState<string | null>(null)
-  const autoSyncTimeoutRef = useRef<any>(null)
+  const [syncError, setSyncError] = useState<SyncErrorCode | null>(null)
+  const [pendingSyncKey, setPendingSyncKey] = useState<string | null>(null)
+  const autoSyncTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const appDataRef = useRef(appData)
+  appDataRef.current = appData
+  const syncRunRef = useRef({ active: false, again: false })
+  const lastSyncRunRef = useRef(0)
 
   // Active view date and state
   const [referenceDate, setReferenceDate] = useState(() => toDateString(new Date()))
-  const [activeTab, setActiveTab] = useState<'trips' | 'planner' | 'calendar'>('trips')
-  const [desktopSideTab, setDesktopSideTab] = useState<'planner' | 'calendar'>('planner')
+  const [activeTab, setActiveTab] = useState<'trips' | 'planner' | 'calendar' | 'visited'>('trips')
+
+  const [isRingVisible, setIsRingVisible] = useState(false)
+  const [mapView, setMapView] = useState<MapView>('trips')
+
+  // The map follows the open tab; planner and calendar leave it as is
+  useEffect(() => {
+    if (activeTab === 'trips' || activeTab === 'visited') setMapView(activeTab)
+  }, [activeTab])
+
+  // The floating "+" steps aside while scrolling down, so that it does not cover the content
+  const [isAddHidden, setIsAddHidden] = useState(false)
+  useEffect(() => {
+    let last = window.scrollY
+    const handleScroll = () => {
+      // Ignore the rubber-band bounce past the edges on iOS
+      const y = Math.max(0, Math.min(window.scrollY, document.documentElement.scrollHeight - window.innerHeight))
+      if (Math.abs(y - last) < 12) return
+      setIsAddHidden(y > last && y > 40)
+      last = y
+    }
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [])
 
   // Modals state
   const [isTripModalOpen, setIsTripModalOpen] = useState(false)
@@ -112,76 +137,126 @@ export function App() {
   // Initialize storage & auto-request persistence & sync preferences
   useEffect(() => {
     async function init() {
-      const storedData = await loadAppStorage(t.myPassport)
+      let stored: Awaited<ReturnType<typeof loadAppStorage>>
+      try {
+        stored = await loadAppStorage(t.myPassport)
+      } catch (err) {
+        // Saving now would replace trips that are probably still there
+        console.error('Storage is unreadable:', err)
+        setIsUnreadable(true)
+        return
+      }
       const prefs = loadSyncPreferences()
-      
-      setAppData(storedData)
+      // The device lost its trips but not the sync state: without this they would look deleted by the user
+      if (stored.isNew) await syncBaseStore.clear().catch(() => {})
+
+      appDataRef.current = stored.data
+      setAppData(stored.data)
       setSyncKey(prefs.syncKey)
       setAutoSync(prefs.autoSync)
       setLastSyncTime(prefs.lastSyncTime)
       setIsLoaded(true)
       requestPersistentStorage().catch(() => {})
-
-      // Check if URL has ?sync=... pairing key
-      const urlSyncKey = extractSyncKeyFromUrl()
-      if (urlSyncKey) {
-        handleConnectSyncKey(urlSyncKey)
-      } else if (prefs.syncKey && prefs.autoSync && navigator.onLine) {
-        // Initial background pull from Cloudflare D1
-        syncWithCloud(prefs.syncKey, storedData)
-      }
+      if (prefs.syncKey && prefs.autoSync && navigator.onLine) syncWithCloud(prefs.syncKey)
     }
     init()
   }, [])
 
+  // A pairing link never connects by itself: it may come from someone else
+  useEffect(() => {
+    if (!isLoaded) return
+    const readLink = () => {
+      const key = extractSyncKeyFromUrl()
+      if (!key) return
+      if (key !== loadSyncPreferences().syncKey) setPendingSyncKey(key)
+      setIsSyncModalOpen(true)
+    }
+    readLink()
+    window.addEventListener('hashchange', readLink)
+    return () => window.removeEventListener('hashchange', readLink)
+  }, [isLoaded])
+
   // Auto-save whenever appData changes
   useEffect(() => {
     if (isLoaded) {
-      saveAppStorage(appData)
+      saveAppStorage(appData).then((saved) => setIsSaveFailing(!saved))
 
       // Debounced auto-push to Cloudflare D1 if sync is active
       if (syncKey && autoSync && isOnline) {
-        if (autoSyncTimeoutRef.current) clearTimeout(autoSyncTimeoutRef.current)
+        clearTimeout(autoSyncTimeoutRef.current)
         autoSyncTimeoutRef.current = setTimeout(() => {
-          syncWithCloud(syncKey, appData)
+          syncWithCloud(syncKey)
         }, 1500)
       }
     }
   }, [appData, isLoaded, syncKey, autoSync, isOnline])
 
-  // Core Cloudflare Sync handler
+  const forgetSync = () => {
+    clearTimeout(autoSyncTimeoutRef.current)
+    setSyncKey(null)
+    setLastSyncTime(null)
+    saveSyncPreferences(null, false)
+    syncBaseStore.clear().catch(() => {})
+  }
+
+  const waitForSync = async () => {
+    while (syncRunRef.current.active) await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+
+  // Core Cloudflare Sync handler. One run at a time; a request made during a run repeats it afterwards
   const syncWithCloud = useCallback(
-    async (key: string, currentData: AppStorageData) => {
+    async (key: string, mustExist = false): Promise<boolean> => {
+      if (syncRunRef.current.active) {
+        syncRunRef.current.again = true
+        return false
+      }
+      syncRunRef.current = { active: true, again: false }
       setIsSyncing(true)
       setSyncError(null)
+      let succeeded = false
 
       try {
-        const pushResult = await pushLocalVault(key, currentData)
-
-        if (pushResult.conflict && pushResult.remoteData) {
-          // Conflict: Remote database was newer, update local state
-          setAppData(pushResult.remoteData)
-          setLastSyncTime(pushResult.remoteUpdatedAt || Date.now())
-          saveSyncPreferences(key, autoSync, pushResult.remoteUpdatedAt || Date.now())
-        } else {
-          const now = Date.now()
-          setLastSyncTime(now)
-          saveSyncPreferences(key, autoSync, now)
+        const sent = appDataRef.current
+        const { data, updatedAt } = await synchronize(key, sent, { mustExist })
+        // Keep whatever was edited while the request was running
+        const next = appDataRef.current === sent ? data : mergeData(sent, appDataRef.current, data)
+        if (next !== appDataRef.current) {
+          appDataRef.current = next
+          setAppData(next)
         }
-      } catch (err: any) {
+        setLastSyncTime(updatedAt)
+        succeeded = true
+      } catch (err) {
         console.warn('Sync error:', err)
-        setSyncError(err.message || 'Sync failed')
+        const code = err instanceof SyncError ? err.code : 'server'
+        setSyncError(code)
+        if (code === 'deleted') forgetSync()
       } finally {
+        const { again } = syncRunRef.current
+        syncRunRef.current = { active: false, again: false }
+        lastSyncRunRef.current = Date.now()
         setIsSyncing(false)
+        if (again && succeeded) syncWithCloud(key)
       }
+      return succeeded
     },
-    [autoSync]
+    []
   )
+
+  // Pick up changes from other devices when coming back to the app
+  useEffect(() => {
+    if (!isLoaded || !syncKey || !autoSync || !isOnline) return
+    const handleVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastSyncRunRef.current > 15000) syncWithCloud(syncKey)
+    }
+    document.addEventListener('visibilitychange', handleVisible)
+    return () => document.removeEventListener('visibilitychange', handleVisible)
+  }, [isLoaded, syncKey, autoSync, isOnline, syncWithCloud])
 
   const handleManualSync = () => {
     if (!syncKey) return
     triggerHaptic('light')
-    syncWithCloud(syncKey, appData)
+    syncWithCloud(syncKey)
   }
 
   const handleEnableNewSyncKey = async () => {
@@ -189,42 +264,50 @@ export function App() {
     setSyncKey(newKey)
     saveSyncPreferences(newKey, true, Date.now())
     triggerHaptic('medium')
-    syncWithCloud(newKey, appData)
+    syncWithCloud(newKey)
   }
 
   const handleConnectSyncKey = async (key: string) => {
-    setIsSyncing(true)
-    setSyncError(null)
     triggerHaptic('medium')
-
-    try {
-      const remoteData = await fetchRemoteVault(key)
-      if (remoteData && remoteData.payload) {
-        setAppData(remoteData.payload)
-        setSyncKey(key)
-        setLastSyncTime(remoteData.updatedAt)
-        saveSyncPreferences(key, true, remoteData.updatedAt)
-      }
-    } catch (err: any) {
-      setSyncError(err.message || 'Failed to connect sync key')
-    } finally {
-      setIsSyncing(false)
+    clearTimeout(autoSyncTimeoutRef.current)
+    await waitForSync()
+    // Trips already on this device are added to the cloud ones, not replaced
+    if (await syncWithCloud(key, true)) {
+      setSyncKey(key)
+      setAutoSync(true)
+      saveSyncPreferences(key, true, Date.now())
     }
+    setPendingSyncKey(null)
   }
 
   const handleToggleAutoSync = (enabled: boolean) => {
     setAutoSync(enabled)
     if (syncKey) {
-      saveSyncPreferences(syncKey, enabled, lastSyncTime)
+      saveSyncPreferences(syncKey, enabled, lastSyncTime ?? undefined)
     }
     triggerHaptic('light')
   }
 
   const handleDisconnectSync = () => {
-    setSyncKey(null)
-    setLastSyncTime(null)
-    saveSyncPreferences(null, false, null)
+    forgetSync()
     triggerHaptic('warning')
+  }
+
+  const handleDeleteCloudData = async () => {
+    if (!syncKey) return
+    clearTimeout(autoSyncTimeoutRef.current)
+    await waitForSync()
+    setIsSyncing(true)
+    setSyncError(null)
+    try {
+      await deleteCloudData(syncKey)
+      handleDisconnectSync()
+    } catch (err) {
+      console.warn('Cloud data was not deleted:', err)
+      setSyncError(err instanceof SyncError ? err.code : 'server')
+    } finally {
+      setIsSyncing(false)
+    }
   }
 
   // Active profile trips
@@ -233,6 +316,8 @@ export function App() {
   const currentTrips = activeProfile.trips || []
   const isResidentMode = activeProfile.mode === 'eu_resident'
   const countryObj = EU_COUNTRIES.find((c) => c.code === (activeProfile.country || 'ES')) || EU_COUNTRIES[0]
+
+  const home: TripPlace | undefined = isResidentMode ? { country: countryObj.code } : activeProfile.home
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -247,6 +332,10 @@ export function App() {
         return
       }
 
+      // Do not treat typing in a field or browser shortcuts as app hotkeys
+      const target = e.target as HTMLElement | null
+      if (e.ctrlKey || e.metaKey || e.altKey || target?.closest?.('input, select, textarea')) return
+
       if (e.key === 'n' || e.key === 'N' || e.key === 'т' || e.key === 'Т') {
         e.preventDefault()
         handleAddTrip()
@@ -254,10 +343,10 @@ export function App() {
         setActiveTab('trips')
       } else if (e.key === '2') {
         setActiveTab('planner')
-        setDesktopSideTab('planner')
       } else if (e.key === '3') {
         setActiveTab('calendar')
-        setDesktopSideTab('calendar')
+      } else if (e.key === '4') {
+        setActiveTab('visited')
       }
     }
 
@@ -276,12 +365,15 @@ export function App() {
   }, [summary.hasOverstay, isResidentMode])
 
   // Language Selection
-  const handleSelectLanguage = (newLang: Language) => {
-    setLang(newLang)
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('schengen_language', newLang)
-    }
+  const handleSelectLanguage = async (newLang: Language) => {
     triggerHaptic('light')
+    try {
+      await loadLanguage(newLang)
+      setLang(newLang)
+      saveLanguage(newLang)
+    } catch (err) {
+      console.warn('Language is unavailable offline:', err)
+    }
   }
 
   // Profile operations
@@ -318,6 +410,8 @@ export function App() {
       profiles: prev.profiles.map((p) => (p.id === profileId ? { ...p, ...updates } : p)),
     }))
   }
+
+  const handleChangeVisited = (visited: TripPlace[]) => handleUpdateProfile(activeProfile.id, { visited })
 
   const handleDeleteProfile = (profileId: string) => {
     setAppData((prev) => {
@@ -359,6 +453,9 @@ export function App() {
     setEditingTrip(null)
   }
 
+  const handleFillPlaces = (places: Record<string, TripPlace[]>) =>
+    updateCurrentProfileTrips((trips) => trips.map((t) => (places[t.id] ? { ...t, places: places[t.id] } : t)))
+
   const handleDeleteTrip = (tripId: string) => {
     triggerHaptic('medium')
     updateCurrentProfileTrips((trips) => trips.filter((t) => t.id !== tripId))
@@ -376,7 +473,7 @@ export function App() {
     setIsTripModalOpen(true)
   }
 
-  const handleStartOngoingTrip = (entryDate: string, title: string, notes: string) => {
+  const handleStartOngoingTrip = (entryDate: string, title: string, notes: string, places?: TripPlace[]) => {
     triggerHaptic('success')
     const todayStr = toDateString(new Date())
     const effectiveExit = entryDate > todayStr ? entryDate : todayStr
@@ -387,6 +484,7 @@ export function App() {
       exitDate: effectiveExit,
       title: title || undefined,
       notes: notes || undefined,
+      places,
       isPlanned: false,
       ongoing: true,
     }
@@ -445,16 +543,16 @@ export function App() {
         id: 'sample_1',
         entryDate: toDateString(trip1Start),
         exitDate: toDateString(trip1End),
-        title: lang === 'uk' ? 'Італія (Рим, Флоренція)' : 'Italy (Rome, Florence)',
-        notes: lang === 'uk' ? 'Відпустка 15 днів' : 'Vacation 15 days',
+        title: countryName('IT', lang),
+        places: [{ country: 'IT', city: 'Roma' }],
         isPlanned: false,
       },
       {
         id: 'sample_2',
         entryDate: toDateString(trip2Start),
         exitDate: toDateString(trip2End),
-        title: lang === 'uk' ? 'Німеччина (Берлін)' : 'Germany (Berlin)',
-        notes: lang === 'uk' ? 'Конференція 21 день' : 'Conference & stay 21 days',
+        title: countryName('DE', lang),
+        places: [{ country: 'DE', city: 'Berlin' }],
         isPlanned: false,
       },
     ]
@@ -467,8 +565,23 @@ export function App() {
     updateCurrentProfileTrips(() => [])
   }
 
+  if (isUnreadable) {
+    return (
+      <main role="alert" className="min-h-[100dvh] flex flex-col items-center justify-center gap-4 p-6 text-center">
+        <h1 className="text-xl font-bold text-white">{t.storageErrorTitle}</h1>
+        <p className="max-w-md text-sm text-slate-300 leading-relaxed">{t.storageErrorDesc}</p>
+        <button
+          onClick={() => window.location.reload()}
+          className="min-h-[44px] px-6 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-bold text-white active:scale-95 transition-all"
+        >
+          {t.retryBtn}
+        </button>
+      </main>
+    )
+  }
+
   return (
-    <div className="min-h-screen min-h-[100dvh] bg-slate-950 text-slate-100 flex flex-col pb-20 sm:pb-8 selection:bg-blue-600/30 selection:text-blue-200">
+    <div className="min-h-screen min-h-[100dvh] bg-slate-950 text-slate-100 flex flex-col pb-28 sm:pb-8 selection:bg-blue-600/30 selection:text-blue-200">
       {/* Top Header */}
       <Header
         lang={lang}
@@ -486,115 +599,43 @@ export function App() {
         onOpenInfoModal={() => setIsInfoModalOpen(true)}
       />
 
-      {/* Main Layout Container (Handles Mobile, Tablet, Desktop & Dual-Screen) */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-3.5 sm:px-6 pt-3.5 sm:pt-8 pb-8 dual-screen-layout">
-        
-        {/* =========================================================================
-            DESKTOP & DUAL-SCREEN LAYOUT (>= 1024px or Foldable Dual-Screen)
-           ========================================================================= */}
-        <div className="hidden lg:grid lg:grid-cols-12 lg:gap-6 items-start dual-screen-layout w-full">
-          {/* Left Column (Dual-Screen Left Screen / Desktop Main): Status Card & Trip List */}
-          <div className="lg:col-span-7 space-y-5 dual-screen-left">
-            <StatusCard
-              summary={summary}
-              referenceDate={referenceDate}
-              activeProfile={activeProfile}
-              lang={lang}
-              t={t}
-              onReferenceDateChange={setReferenceDate}
-              onResetReferenceDate={() => setReferenceDate(toDateString(new Date()))}
-              onToggleProfileMode={() =>
-                handleUpdateProfile(activeProfile.id, {
-                  mode: isResidentMode ? 'schengen' : 'eu_resident',
-                  country: activeProfile.country || 'ES',
-                })
-              }
-              onUpdateCountry={(code) => handleUpdateProfile(activeProfile.id, { country: code })}
-              onStartOngoingTrip={handleStartOngoingTrip}
-              onEndOngoingTrip={handleEndOngoingTrip}
-              onEditTrip={handleEditTrip}
-            />
+      {isSaveFailing && (
+        <button
+          role="alert"
+          onClick={() => setIsBackupModalOpen(true)}
+          className="mx-3.5 mt-3 min-h-[44px] p-3 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-sm font-semibold text-amber-200 text-left"
+        >
+          {t.saveFailed}
+        </button>
+      )}
 
-            <TripList
-              trips={currentTrips}
-              lang={lang}
-              t={t}
-              isResidentMode={isResidentMode}
-              countryName={countryObj.name}
-              onAddTrip={handleAddTrip}
-              onEditTrip={handleEditTrip}
-              onDeleteTrip={handleDeleteTrip}
-              onLoadSampleData={handleLoadSampleData}
-              onEndOngoingTrip={handleEndOngoingTrip}
-            />
-          </div>
-
-          {/* Right Column (Dual-Screen Right Screen / Desktop Sidebar): Planner & Calendar */}
-          <div className="lg:col-span-5 space-y-4 dual-screen-right sticky top-20">
-            {/* Desktop side panel tab switcher */}
-            <div className="grid grid-cols-2 p-1 bg-slate-900/90 border border-slate-800 rounded-2xl">
-              <button
-                onClick={() => {
-                  setDesktopSideTab('planner')
-                  triggerHaptic('light')
-                }}
-                className={`flex items-center justify-center gap-2 py-2 px-3 text-xs font-semibold rounded-xl transition-all ${
-                  desktopSideTab === 'planner'
-                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <Compass className="w-4 h-4" />
-                <span>{t.tabPlanner}</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  setDesktopSideTab('calendar')
-                  triggerHaptic('light')
-                }}
-                className={`flex items-center justify-center gap-2 py-2 px-3 text-xs font-semibold rounded-xl transition-all ${
-                  desktopSideTab === 'calendar'
-                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <CalendarDays className="w-4 h-4" />
-                <span>{t.tabCalendar}</span>
-              </button>
-            </div>
-
-            <div className="animate-fade-in">
-              {desktopSideTab === 'planner' ? (
-                <PlannerView
-                  trips={currentTrips}
-                  lang={lang}
-                  t={t}
-                  onAddPlannedTrip={handleAddPlannedTrip}
-                />
-              ) : (
-                <CalendarView
-                  trips={currentTrips}
-                  selectedDate={referenceDate}
-                  lang={lang}
-                  t={t}
-                  onSelectDate={(date) => setReferenceDate(date)}
-                />
-              )}
-            </div>
-
-            {/* Desktop hotkeys hint */}
-            <div className="text-[11px] text-slate-500 text-center pt-2">
-              {t.desktopShortcutsHint}
-            </div>
-          </div>
+      {/* Blocks are placed by .home-grid in index.css: stacked on phones, up to three columns on desktops */}
+      <main className="flex-1 max-w-[1500px] w-full mx-auto px-3.5 sm:px-6 pt-2 sm:pt-6 pb-8 home-grid">
+        <div className="home-map">
+          {isLoaded && (
+            <Suspense fallback={null}>
+              <TravelMap
+                view={mapView}
+                onChangeView={setMapView}
+                profileId={activeProfile.id}
+                trips={currentTrips}
+                marks={activeProfile.visited}
+                referenceDate={referenceDate}
+                isResident={isResidentMode}
+                home={home}
+                onEditHome={() => setIsProfileModalOpen(true)}
+                onSetHome={(next) => handleUpdateProfile(activeProfile.id, { home: next })}
+                lang={lang}
+                t={t}
+                onChangeMarks={handleChangeVisited}
+                onRingVisible={setIsRingVisible}
+                onFillPlaces={handleFillPlaces}
+              />
+            </Suspense>
+          )}
         </div>
 
-        {/* =========================================================================
-            MOBILE & TABLET LAYOUT (< 1024px)
-           ========================================================================= */}
-        <div className="lg:hidden space-y-4">
-          {/* Real-time Status Card */}
+        <div className="home-status flex flex-col gap-3">
           <StatusCard
             summary={summary}
             referenceDate={referenceDate}
@@ -614,15 +655,18 @@ export function App() {
             onEndOngoingTrip={handleEndOngoingTrip}
             onEditTrip={handleEditTrip}
           />
+          {isRingVisible && <p className="order-first xl:order-none text-xs text-slate-400 leading-relaxed px-2">{t.mapRingHint}</p>}
+        </div>
 
-          {/* Tablet & Mobile Tab Switcher */}
-          <div className="grid grid-cols-3 p-1 bg-slate-900 border border-slate-800 rounded-2xl">
+        <div className="home-panel space-y-4">
+          <div className="grid grid-cols-4 p-1 bg-slate-900 border border-slate-800 rounded-2xl">
             <button
               onClick={() => {
                 setActiveTab('trips')
                 triggerHaptic('light')
               }}
-              className={`flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs font-semibold rounded-xl transition-all min-h-[44px] ${
+              aria-pressed={activeTab === 'trips'}
+              className={`flex flex-col items-center justify-center gap-1 py-2 px-1 text-[11px] font-semibold rounded-xl transition-all min-h-[44px] ${
                 activeTab === 'trips'
                   ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
                   : 'text-slate-400 hover:text-slate-200'
@@ -631,13 +675,13 @@ export function App() {
               <ListFilter className="w-4 h-4 shrink-0" />
               <span>{t.tabTrips}</span>
             </button>
-
             <button
               onClick={() => {
                 setActiveTab('planner')
                 triggerHaptic('light')
               }}
-              className={`flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs font-semibold rounded-xl transition-all min-h-[44px] ${
+              aria-pressed={activeTab === 'planner'}
+              className={`flex flex-col items-center justify-center gap-1 py-2 px-1 text-[11px] font-semibold rounded-xl transition-all min-h-[44px] ${
                 activeTab === 'planner'
                   ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
                   : 'text-slate-400 hover:text-slate-200'
@@ -646,13 +690,13 @@ export function App() {
               <Compass className="w-4 h-4 shrink-0" />
               <span>{t.tabPlanner}</span>
             </button>
-
             <button
               onClick={() => {
                 setActiveTab('calendar')
                 triggerHaptic('light')
               }}
-              className={`flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs font-semibold rounded-xl transition-all min-h-[44px] ${
+              aria-pressed={activeTab === 'calendar'}
+              className={`flex flex-col items-center justify-center gap-1 py-2 px-1 text-[11px] font-semibold rounded-xl transition-all min-h-[44px] ${
                 activeTab === 'calendar'
                   ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
                   : 'text-slate-400 hover:text-slate-200'
@@ -661,9 +705,23 @@ export function App() {
               <CalendarDays className="w-4 h-4 shrink-0" />
               <span>{t.tabCalendar}</span>
             </button>
+            <button
+              onClick={() => {
+                setActiveTab('visited')
+                triggerHaptic('light')
+              }}
+              aria-pressed={activeTab === 'visited'}
+              className={`flex flex-col items-center justify-center gap-1 py-2 px-1 text-[11px] font-semibold rounded-xl transition-all min-h-[44px] ${
+                activeTab === 'visited'
+                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <MapPinned className="w-4 h-4 shrink-0" />
+              <span>{t.tabVisited}</span>
+            </button>
           </div>
 
-          {/* Tab Views */}
           <div className="animate-fade-in">
             {activeTab === 'trips' && (
               <TripList
@@ -671,7 +729,7 @@ export function App() {
                 lang={lang}
                 t={t}
                 isResidentMode={isResidentMode}
-                countryName={countryObj.name}
+                home={home}
                 onAddTrip={handleAddTrip}
                 onEditTrip={handleEditTrip}
                 onDeleteTrip={handleDeleteTrip}
@@ -698,7 +756,19 @@ export function App() {
                 onSelectDate={(date) => setReferenceDate(date)}
               />
             )}
+
+            {activeTab === 'visited' && (
+              <VisitedView
+                trips={currentTrips}
+                marks={activeProfile.visited}
+                lang={lang}
+                t={t}
+                onChange={handleChangeVisited}
+              />
+            )}
           </div>
+
+          <p className="hidden lg:block text-[11px] text-slate-500 text-center">{t.desktopShortcutsHint}</p>
         </div>
       </main>
 
@@ -713,7 +783,7 @@ export function App() {
         <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs text-slate-400 pt-1">
           <button
             onClick={() => setIsInfoModalOpen(true)}
-            className="text-blue-400 hover:text-blue-300 underline underline-offset-2 transition-colors cursor-pointer"
+            className="text-blue-400 hover:text-blue-300 underline underline-offset-2 transition-colors cursor-pointer min-h-[44px]"
           >
             {t.disclaimerTitle} & {t.aboutRule}
           </button>
@@ -722,7 +792,7 @@ export function App() {
             href="https://ec.europa.eu/assets/home-affairs/schengen-calculator/"
             target="_blank"
             rel="noopener noreferrer"
-            className="hover:text-slate-200 inline-flex items-center gap-1 transition-colors text-slate-400"
+            className="hover:text-slate-200 inline-flex items-center min-h-[44px] gap-1 transition-colors text-slate-400"
           >
             <span>{t.officialEuCalculatorLink}</span>
             <ExternalLink className="w-3 h-3 text-slate-500" />
@@ -732,22 +802,22 @@ export function App() {
             href="https://github.com/Naykitin/schengen-visa-calculator"
             target="_blank"
             rel="noopener noreferrer"
-            className="hover:text-slate-200 inline-flex items-center gap-1 transition-colors text-slate-400"
+            className="hover:text-slate-200 inline-flex items-center min-h-[44px] gap-1 transition-colors text-slate-400"
           >
             <span>GitHub</span>
             <ExternalLink className="w-3 h-3 text-slate-500" />
           </a>
         </div>
 
-        <p className="text-[10px] text-slate-500 pt-1">
-          NayKit by <a href="https://github.com/Naykitin" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-slate-200 underline">Naykitin</a> • {t.allRightsReserved}
+        <p className="text-[11px] text-slate-500 pt-1">
+          Naymad by <a href="https://github.com/Naykitin" target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-slate-200 underline">Naykitin</a> • {t.allRightsReserved}
         </p>
       </footer>
 
       {/* =========================================================================
           MOBILE BOTTOM FLOATING ACTION BUTTON
          ========================================================================= */}
-      <div className="sm:hidden fixed bottom-4 right-4 z-40 safe-mb-bottom">
+      <div className={`sm:hidden fixed bottom-4 right-4 z-40 safe-mb-bottom transition-transform duration-200 ${isAddHidden ? 'translate-y-28' : ''}`}>
         <button
           onClick={handleAddTrip}
           className="w-14 h-14 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white shadow-xl shadow-blue-600/40 flex items-center justify-center border border-blue-400/30 active:scale-95 transition-all"
@@ -769,12 +839,15 @@ export function App() {
             lang={lang}
             t={t}
             isResidentMode={isResidentMode}
-            countryName={countryObj.name}
+            countryName={countryName(countryObj.code, lang)}
+            home={home}
             onClose={() => {
               setIsTripModalOpen(false)
               setEditingTrip(null)
             }}
             onSave={handleSaveTrip}
+            onEditHome={() => setIsProfileModalOpen(true)}
+            isCovered={isProfileModalOpen}
           />
         )}
 
@@ -782,6 +855,7 @@ export function App() {
           <BackupModal
             isOpen={isBackupModalOpen}
             data={appData}
+            lang={lang}
             t={t}
             onClose={() => setIsBackupModalOpen(false)}
             onImportData={(updatedData) => setAppData(updatedData)}
@@ -793,6 +867,7 @@ export function App() {
           <ProfileModal
             isOpen={isProfileModalOpen}
             data={appData}
+            lang={lang}
             t={t}
             onClose={() => setIsProfileModalOpen(false)}
             onSelectProfile={handleSelectProfile}
@@ -811,7 +886,16 @@ export function App() {
             isSyncing={isSyncing}
             syncError={syncError}
             t={t}
-            onClose={() => setIsSyncModalOpen(false)}
+            pendingKey={pendingSyncKey}
+            onDeclinePending={() => {
+              setPendingSyncKey(null)
+              setIsSyncModalOpen(false)
+            }}
+            onDeleteCloudData={handleDeleteCloudData}
+            onClose={() => {
+              setPendingSyncKey(null)
+              setIsSyncModalOpen(false)
+            }}
             onEnableNewSyncKey={handleEnableNewSyncKey}
             onConnectSyncKey={handleConnectSyncKey}
             onToggleAutoSync={handleToggleAutoSync}

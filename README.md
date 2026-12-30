@@ -1,4 +1,4 @@
-# NayKit — Schengen & EU Residence Suite 🇪🇺✈️
+# Naymad — Schengen & EU Residence Suite 🇪🇺✈️
 
 An open-source, privacy-first web application and PWA by [@Naykitin](https://github.com/Naykitin) for tracking, calculating, and planning Schengen area stays (90/180 rule) and Pan-European EU tax residency (183-day rule & Directive 2003/109/EC permanent residence).
 
@@ -25,13 +25,16 @@ An open-source, privacy-first web application and PWA by [@Naykitin](https://git
   - Active presence status ("Currently in Schengen" / "Outside Schengen" / "Currently Abroad").
   - Visual 90-day quota and 183-day tax milestone progress bars.
   - Day recovery timeline (dates when older trips drop out of the 180-day window and restore allowance).
+- **Trip Places:** Optionally record the countries and cities of each trip. Trips saved without places keep working unchanged.
+- **3D Globe:** Trips fly by on an interactive globe with visited countries lit up and the last 180 days drawn as a ring. Loaded separately from the main app, works offline, and falls back to a flat map on slow devices.
+- **Been There:** Mark visited countries and cities without dates. Countries from past trips are added automatically, with totals for the world and Schengen.
 - **Smart Trip Planner:**
   - *“When can I travel for N days?”* — Automatically discovers the earliest legal entry date for your desired trip length.
   - *“Check trip dates”* — Validates proposed future trips and flags exact overstay dates if a limit is exceeded.
 - **Interactive Calendar:** Visual month-by-month view with touch swipe navigation between months, color-coded markers for completed trips, planned trips, and overstay warnings.
 - **Multi-Profile & Multi-Passport Support:** Track multiple passports, family members, or residence permits with separate color tags and isolated trip calculations.
 - **Multi-Device Cloud Sync (Cloudflare D1):**
-  - Instant pairing between phone and laptop via a high-entropy secret sync key or 1-click URL (`?sync=...`).
+  - Instant pairing between phone and laptop via a secret sync key, a QR code or a link (`#sync=...`). Data is encrypted on the device (AES-GCM), so the server cannot read it.
   - Anti-bruteforce progressive cooldown and client debounce protection.
   - Zero-Knowledge approach: No accounts, no emails, no passwords.
   - Powered by serverless Cloudflare Pages Functions and Cloudflare D1 SQLite database.
@@ -53,6 +56,7 @@ An open-source, privacy-first web application and PWA by [@Naykitin](https://git
 ## 🛠️ Tech Stack
 
 - **Frontend:** [React 19](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/) + [Vite](https://vite.dev/)
+- **Globe:** [Three.js](https://threejs.org/). Borders by [Natural Earth](https://www.naturalearthdata.com/) (public domain), city coordinates by [GeoNames](https://www.geonames.org/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))
 - **Styling:** [Tailwind CSS v4](https://tailwindcss.com/) + [Lucide Icons](https://lucide.dev/)
 - **Backend / Serverless:** Cloudflare Pages Functions
 - **Database:** [Cloudflare D1](https://developers.cloudflare.com/d1/) (Serverless SQLite)
