@@ -1,5 +1,19 @@
 @import "tailwindcss";
 
+/* Naymad palette: deep teal in place of Tailwind's blue-grey */
+@theme {
+  --color-slate-100: #eef6f1;
+  --color-slate-200: #dbe8e4;
+  --color-slate-300: #c2d6d3;
+  --color-slate-400: #9dbab8;
+  --color-slate-500: #75999a;
+  --color-slate-600: #3d6b6e;
+  --color-slate-700: #1d4a4f;
+  --color-slate-800: #113539;
+  --color-slate-900: #08262a;
+  --color-slate-950: #04191c;
+}
+
 @layer base {
   :root {
     --background: 240 10% 3.9%;
@@ -8,7 +22,7 @@
 
   html,
   body {
-    background-color: #0b0f19;
+    background-color: #04191c;
     color: #f1f5f9;
     font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
     -webkit-font-smoothing: antialiased;
@@ -65,20 +79,111 @@
   margin-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+/* Main screen: one set of blocks, placed by screen width */
+.home-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template: 'map' 'status' 'panel' / minmax(0, 1fr);
+}
+.home-map {
+  grid-area: map;
+  height: min(46dvh, 400px);
+}
+.home-status,
+.home-panel {
+  position: relative;
+  z-index: 1;
+}
+.home-status {
+  grid-area: status;
+}
+.home-panel {
+  grid-area: panel;
+}
+@media (min-width: 1024px) {
+  .home-grid {
+    gap: 1.5rem;
+    align-items: start;
+    grid-template: 'map panel' auto 'status panel' 1fr / minmax(0, 1fr) 400px;
+  }
+  .home-map {
+    height: 480px;
+  }
+}
+@media (min-width: 1280px) {
+  .home-grid {
+    grid-template: 'status map panel' auto / 360px minmax(0, 1fr) 380px;
+  }
+  .home-map {
+    position: sticky;
+    top: 6rem;
+    height: min(calc(100dvh - 8rem), 760px);
+    margin-inline: -2.75rem; /* the ring may pass behind the side cards */
+  }
+}
+
 /* Dual-Screen & Foldable support (e.g. Surface Duo, Foldables in dual-screen mode) */
 @media (horizontal-viewport-segments: 2), (screen-spanning: single-fold-vertical) {
-  .dual-screen-layout {
-    display: grid !important;
-    grid-template-columns: 1fr 1fr !important;
-    gap: max(1.5rem, env(viewport-segment-width 0 0, 0px)) !important;
+  .home-grid {
+    gap: max(1.5rem, env(viewport-segment-width 0 0, 0px));
+    grid-template: 'map panel' auto 'status panel' 1fr / minmax(0, 1fr) minmax(0, 1fr);
   }
+}
 
-  .dual-screen-left {
-    grid-column: 1 / 2;
+.globe-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: #04191cd9;
+  color: #eef6f1;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.globe-stamp {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  max-width: 90%;
+  padding: 0.6rem 1.25rem;
+  border: 5px double;
+  border-radius: 14px;
+  background: #04191ccc;
+  color: #ff5b3d;
+  font-size: clamp(1.25rem, 5vw, 2rem);
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  pointer-events: none;
+  animation: stampHit 2.3s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+.globe-stamp small {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+@keyframes stampHit {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(4deg) scale(2.6);
   }
-
-  .dual-screen-right {
-    grid-column: 2 / 3;
+  10%,
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(-9deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -60%) rotate(-9deg) scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .globe-stamp {
+    animation-timing-function: steps(1);
   }
 }
 

@@ -26,6 +26,7 @@ An open-source, privacy-first web application and PWA by [@Naykitin](https://git
   - Visual 90-day quota and 183-day tax milestone progress bars.
   - Day recovery timeline (dates when older trips drop out of the 180-day window and restore allowance).
 - **Trip Places:** Optionally record the countries and cities of each trip. Trips saved without places keep working unchanged.
+- **3D Globe:** Trips fly by on an interactive globe with visited countries lit up and the last 180 days drawn as a ring. Loaded separately from the main app, works offline, and falls back to a flat map on slow devices.
 - **Been There:** Mark visited countries and cities without dates. Countries from past trips are added automatically, with totals for the world and Schengen.
 - **Smart Trip Planner:**
   - *“When can I travel for N days?”* — Automatically discovers the earliest legal entry date for your desired trip length.
@@ -55,6 +56,7 @@ An open-source, privacy-first web application and PWA by [@Naykitin](https://git
 ## 🛠️ Tech Stack
 
 - **Frontend:** [React 19](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/) + [Vite](https://vite.dev/)
+- **Globe:** [Three.js](https://threejs.org/). Borders by [Natural Earth](https://www.naturalearthdata.com/) (public domain), city coordinates by [GeoNames](https://www.geonames.org/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))
 - **Styling:** [Tailwind CSS v4](https://tailwindcss.com/) + [Lucide Icons](https://lucide.dev/)
 - **Backend / Serverless:** Cloudflare Pages Functions
 - **Database:** [Cloudflare D1](https://developers.cloudflare.com/d1/) (Serverless SQLite)

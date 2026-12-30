@@ -42,6 +42,7 @@ import {
 import { subDays } from 'date-fns'
 
 // Lazy-loaded modal components for maximum initial load performance (Core Web Vitals)
+const TravelMap = lazy(() => import('./components/TravelMap').then((m) => ({ default: m.TravelMap })))
 const TripModal = lazy(() => import('./components/TripModal').then((m) => ({ default: m.TripModal })))
 const BackupModal = lazy(() => import('./components/BackupModal').then((m) => ({ default: m.BackupModal })))
 const ProfileModal = lazy(() => import('./components/ProfileModal').then((m) => ({ default: m.ProfileModal })))
@@ -102,7 +103,8 @@ export function App() {
   // Active view date and state
   const [referenceDate, setReferenceDate] = useState(() => toDateString(new Date()))
   const [activeTab, setActiveTab] = useState<'trips' | 'planner' | 'calendar' | 'visited'>('trips')
-  const [desktopSideTab, setDesktopSideTab] = useState<'planner' | 'calendar' | 'visited'>('planner')
+
+  const [isRingVisible, setIsRingVisible] = useState(false)
 
   // Modals state
   const [isTripModalOpen, setIsTripModalOpen] = useState(false)
@@ -261,13 +263,10 @@ export function App() {
         setActiveTab('trips')
       } else if (e.key === '2') {
         setActiveTab('planner')
-        setDesktopSideTab('planner')
       } else if (e.key === '3') {
         setActiveTab('calendar')
-        setDesktopSideTab('calendar')
       } else if (e.key === '4') {
         setActiveTab('visited')
-        setDesktopSideTab('visited')
       }
     }
 
@@ -504,138 +503,27 @@ export function App() {
         onOpenInfoModal={() => setIsInfoModalOpen(true)}
       />
 
-      {/* Main Layout Container (Handles Mobile, Tablet, Desktop & Dual-Screen) */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-3.5 sm:px-6 pt-3.5 sm:pt-8 pb-8 dual-screen-layout">
-        
-        {/* =========================================================================
-            DESKTOP & DUAL-SCREEN LAYOUT (>= 1024px or Foldable Dual-Screen)
-           ========================================================================= */}
-        <div className="hidden lg:grid lg:grid-cols-12 lg:gap-6 items-start dual-screen-layout w-full">
-          {/* Left Column (Dual-Screen Left Screen / Desktop Main): Status Card & Trip List */}
-          <div className="lg:col-span-7 space-y-5 dual-screen-left">
-            <StatusCard
-              summary={summary}
-              referenceDate={referenceDate}
-              activeProfile={activeProfile}
-              lang={lang}
-              t={t}
-              onReferenceDateChange={setReferenceDate}
-              onResetReferenceDate={() => setReferenceDate(toDateString(new Date()))}
-              onToggleProfileMode={() =>
-                handleUpdateProfile(activeProfile.id, {
-                  mode: isResidentMode ? 'schengen' : 'eu_resident',
-                  country: activeProfile.country || 'ES',
-                })
-              }
-              onUpdateCountry={(code) => handleUpdateProfile(activeProfile.id, { country: code })}
-              onStartOngoingTrip={handleStartOngoingTrip}
-              onEndOngoingTrip={handleEndOngoingTrip}
-              onEditTrip={handleEditTrip}
-            />
-
-            <TripList
-              trips={currentTrips}
-              lang={lang}
-              t={t}
-              isResidentMode={isResidentMode}
-              countryName={countryObj.name}
-              onAddTrip={handleAddTrip}
-              onEditTrip={handleEditTrip}
-              onDeleteTrip={handleDeleteTrip}
-              onLoadSampleData={handleLoadSampleData}
-              onEndOngoingTrip={handleEndOngoingTrip}
-            />
-          </div>
-
-          {/* Right Column (Dual-Screen Right Screen / Desktop Sidebar): Planner & Calendar */}
-          <div className="lg:col-span-5 space-y-4 dual-screen-right sticky top-20">
-            {/* Desktop side panel tab switcher */}
-            <div className="grid grid-cols-3 p-1 bg-slate-900/90 border border-slate-800 rounded-2xl">
-              <button
-                onClick={() => {
-                  setDesktopSideTab('planner')
-                  triggerHaptic('light')
-                }}
-                className={`flex items-center justify-center gap-2 py-2 px-3 text-xs font-semibold rounded-xl transition-all ${
-                  desktopSideTab === 'planner'
-                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <Compass className="w-4 h-4" />
-                <span>{t.tabPlanner}</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  setDesktopSideTab('calendar')
-                  triggerHaptic('light')
-                }}
-                className={`flex items-center justify-center gap-2 py-2 px-3 text-xs font-semibold rounded-xl transition-all ${
-                  desktopSideTab === 'calendar'
-                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <CalendarDays className="w-4 h-4" />
-                <span>{t.tabCalendar}</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  setDesktopSideTab('visited')
-                  triggerHaptic('light')
-                }}
-                className={`flex items-center justify-center gap-2 py-2 px-3 text-xs font-semibold rounded-xl transition-all ${
-                  desktopSideTab === 'visited'
-                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <MapPinned className="w-4 h-4" />
-                <span>{t.tabVisited}</span>
-              </button>
-            </div>
-
-            <div className="animate-fade-in">
-              {desktopSideTab === 'planner' ? (
-                <PlannerView
-                  trips={currentTrips}
-                  lang={lang}
-                  t={t}
-                  onAddPlannedTrip={handleAddPlannedTrip}
-                />
-              ) : desktopSideTab === 'visited' ? (
-                <VisitedView
-                  trips={currentTrips}
-                  marks={activeProfile.visited}
-                  lang={lang}
-                  t={t}
-                  onChange={handleChangeVisited}
-                />
-              ) : (
-                <CalendarView
-                  trips={currentTrips}
-                  selectedDate={referenceDate}
-                  lang={lang}
-                  t={t}
-                  onSelectDate={(date) => setReferenceDate(date)}
-                />
-              )}
-            </div>
-
-            {/* Desktop hotkeys hint */}
-            <div className="text-[11px] text-slate-500 text-center pt-2">
-              {t.desktopShortcutsHint}
-            </div>
-          </div>
+      {/* Blocks are placed by .home-grid in index.css: stacked on phones, up to three columns on desktops */}
+      <main className="flex-1 max-w-[1500px] w-full mx-auto px-3.5 sm:px-6 pt-2 sm:pt-6 pb-8 home-grid">
+        <div className="home-map">
+          {isLoaded && (
+            <Suspense fallback={null}>
+              <TravelMap
+                profileId={activeProfile.id}
+                trips={currentTrips}
+                marks={activeProfile.visited}
+                referenceDate={referenceDate}
+                homeCountry={isResidentMode ? countryObj.code : undefined}
+                lang={lang}
+                t={t}
+                onChangeMarks={handleChangeVisited}
+                onRingVisible={setIsRingVisible}
+              />
+            </Suspense>
+          )}
         </div>
 
-        {/* =========================================================================
-            MOBILE & TABLET LAYOUT (< 1024px)
-           ========================================================================= */}
-        <div className="lg:hidden space-y-4">
-          {/* Real-time Status Card */}
+        <div className="home-status space-y-3">
           <StatusCard
             summary={summary}
             referenceDate={referenceDate}
@@ -655,15 +543,18 @@ export function App() {
             onEndOngoingTrip={handleEndOngoingTrip}
             onEditTrip={handleEditTrip}
           />
+          {isRingVisible && <p className="text-xs text-slate-400 leading-relaxed px-2">{t.mapRingHint}</p>}
+        </div>
 
-          {/* Tablet & Mobile Tab Switcher */}
+        <div className="home-panel space-y-4">
           <div className="grid grid-cols-4 p-1 bg-slate-900 border border-slate-800 rounded-2xl">
             <button
               onClick={() => {
                 setActiveTab('trips')
                 triggerHaptic('light')
               }}
-              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-2.5 px-1 sm:px-2 text-[11px] sm:text-xs font-semibold rounded-xl transition-all min-h-[44px] ${
+              aria-pressed={activeTab === 'trips'}
+              className={`flex flex-col items-center justify-center gap-1 py-2 px-1 text-[11px] font-semibold rounded-xl transition-all min-h-[44px] ${
                 activeTab === 'trips'
                   ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
                   : 'text-slate-400 hover:text-slate-200'
@@ -672,13 +563,13 @@ export function App() {
               <ListFilter className="w-4 h-4 shrink-0" />
               <span>{t.tabTrips}</span>
             </button>
-
             <button
               onClick={() => {
                 setActiveTab('planner')
                 triggerHaptic('light')
               }}
-              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-2.5 px-1 sm:px-2 text-[11px] sm:text-xs font-semibold rounded-xl transition-all min-h-[44px] ${
+              aria-pressed={activeTab === 'planner'}
+              className={`flex flex-col items-center justify-center gap-1 py-2 px-1 text-[11px] font-semibold rounded-xl transition-all min-h-[44px] ${
                 activeTab === 'planner'
                   ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
                   : 'text-slate-400 hover:text-slate-200'
@@ -687,13 +578,13 @@ export function App() {
               <Compass className="w-4 h-4 shrink-0" />
               <span>{t.tabPlanner}</span>
             </button>
-
             <button
               onClick={() => {
                 setActiveTab('calendar')
                 triggerHaptic('light')
               }}
-              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-2.5 px-1 sm:px-2 text-[11px] sm:text-xs font-semibold rounded-xl transition-all min-h-[44px] ${
+              aria-pressed={activeTab === 'calendar'}
+              className={`flex flex-col items-center justify-center gap-1 py-2 px-1 text-[11px] font-semibold rounded-xl transition-all min-h-[44px] ${
                 activeTab === 'calendar'
                   ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
                   : 'text-slate-400 hover:text-slate-200'
@@ -702,13 +593,13 @@ export function App() {
               <CalendarDays className="w-4 h-4 shrink-0" />
               <span>{t.tabCalendar}</span>
             </button>
-
             <button
               onClick={() => {
                 setActiveTab('visited')
                 triggerHaptic('light')
               }}
-              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-2.5 px-1 sm:px-2 text-[11px] sm:text-xs font-semibold rounded-xl transition-all min-h-[44px] ${
+              aria-pressed={activeTab === 'visited'}
+              className={`flex flex-col items-center justify-center gap-1 py-2 px-1 text-[11px] font-semibold rounded-xl transition-all min-h-[44px] ${
                 activeTab === 'visited'
                   ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
                   : 'text-slate-400 hover:text-slate-200'
@@ -719,7 +610,6 @@ export function App() {
             </button>
           </div>
 
-          {/* Tab Views */}
           <div className="animate-fade-in">
             {activeTab === 'trips' && (
               <TripList
@@ -745,16 +635,6 @@ export function App() {
               />
             )}
 
-            {activeTab === 'visited' && (
-              <VisitedView
-                trips={currentTrips}
-                marks={activeProfile.visited}
-                lang={lang}
-                t={t}
-                onChange={handleChangeVisited}
-              />
-            )}
-
             {activeTab === 'calendar' && (
               <CalendarView
                 trips={currentTrips}
@@ -764,7 +644,19 @@ export function App() {
                 onSelectDate={(date) => setReferenceDate(date)}
               />
             )}
+
+            {activeTab === 'visited' && (
+              <VisitedView
+                trips={currentTrips}
+                marks={activeProfile.visited}
+                lang={lang}
+                t={t}
+                onChange={handleChangeVisited}
+              />
+            )}
           </div>
+
+          <p className="hidden lg:block text-[11px] text-slate-500 text-center">{t.desktopShortcutsHint}</p>
         </div>
       </main>
 

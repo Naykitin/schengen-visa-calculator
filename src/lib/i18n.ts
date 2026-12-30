@@ -165,6 +165,21 @@ export interface TranslationDictionary {
   tabTrips: string
   tabPlanner: string
   tabCalendar: string
+  mapLabel: string
+  mapLoading: string
+  mapUnavailable: string
+  mapNoRoute: string
+  mapPlay: string
+  mapPause: string
+  mapZoomIn: string
+  mapZoomOut: string
+  mapSwitchMode: string
+  mapVisited: string
+  mapHome: string
+  mapOutsideSchengen: string
+  mapUnmark: string
+  mapClose: string
+  mapRingHint: string
   tabVisited: string
   visitedCountriesLabel: string
   visitedWorldLabel: string
@@ -416,6 +431,21 @@ export const translations: Record<Language, TranslationDictionary> = {
     tabTrips: 'Trips',
     tabPlanner: 'Planner',
     tabCalendar: 'Calendar',
+    mapLabel: 'Map of trips and visited countries',
+    mapLoading: 'Loading map…',
+    mapUnavailable: 'The map could not be loaded',
+    mapNoRoute: 'Add countries to trips to see your route',
+    mapPlay: 'Fly the route',
+    mapPause: 'Pause',
+    mapZoomIn: 'Zoom in',
+    mapZoomOut: 'Zoom out',
+    mapSwitchMode: 'Switch between globe and flat map',
+    mapVisited: 'Visited',
+    mapHome: 'Home',
+    mapOutsideSchengen: 'Outside Schengen',
+    mapUnmark: 'Remove',
+    mapClose: 'Close',
+    mapRingHint: 'The ring is your last 180 days: red marks are days in Schengen, the white one is the calculation date.',
     tabVisited: 'Been there',
     visitedCountriesLabel: 'countries',
     visitedWorldLabel: 'of the world',
@@ -666,6 +696,21 @@ export const translations: Record<Language, TranslationDictionary> = {
     tabTrips: 'Reisen',
     tabPlanner: 'Planer',
     tabCalendar: 'Kalender',
+    mapLabel: 'Karte der Reisen und besuchten Länder',
+    mapLoading: 'Karte wird geladen…',
+    mapUnavailable: 'Karte konnte nicht geladen werden',
+    mapNoRoute: 'Fügen Sie Reisen Länder hinzu, um Ihre Route zu sehen',
+    mapPlay: 'Route abfliegen',
+    mapPause: 'Pause',
+    mapZoomIn: 'Vergrößern',
+    mapZoomOut: 'Verkleinern',
+    mapSwitchMode: 'Zwischen Globus und Karte wechseln',
+    mapVisited: 'Besucht',
+    mapHome: 'Zuhause',
+    mapOutsideSchengen: 'Außerhalb von Schengen',
+    mapUnmark: 'Entfernen',
+    mapClose: 'Schließen',
+    mapRingHint: 'Der Ring zeigt die letzten 180 Tage: rote Striche sind Tage im Schengen-Raum, der weiße ist das Berechnungsdatum.',
     tabVisited: 'Besucht',
     visitedCountriesLabel: 'Länder',
     visitedWorldLabel: 'der Welt',
@@ -916,6 +961,21 @@ export const translations: Record<Language, TranslationDictionary> = {
     tabTrips: 'Séjours',
     tabPlanner: 'Planificateur',
     tabCalendar: 'Calendrier',
+    mapLabel: 'Carte des séjours et des pays visités',
+    mapLoading: 'Chargement de la carte…',
+    mapUnavailable: 'Impossible de charger la carte',
+    mapNoRoute: 'Ajoutez des pays aux séjours pour voir votre itinéraire',
+    mapPlay: 'Survoler l’itinéraire',
+    mapPause: 'Pause',
+    mapZoomIn: 'Agrandir',
+    mapZoomOut: 'Réduire',
+    mapSwitchMode: 'Basculer entre globe et carte plane',
+    mapVisited: 'Visité',
+    mapHome: 'Domicile',
+    mapOutsideSchengen: 'Hors Schengen',
+    mapUnmark: 'Retirer',
+    mapClose: 'Fermer',
+    mapRingHint: 'L’anneau représente les 180 derniers jours : les traits rouges sont les jours dans Schengen, le blanc la date de calcul.',
     tabVisited: 'Visités',
     visitedCountriesLabel: 'pays',
     visitedWorldLabel: 'du monde',
@@ -1166,6 +1226,21 @@ export const translations: Record<Language, TranslationDictionary> = {
     tabTrips: 'Wyjazdy',
     tabPlanner: 'Planer',
     tabCalendar: 'Kalendarz',
+    mapLabel: 'Mapa podróży i odwiedzonych krajów',
+    mapLoading: 'Ładowanie mapy…',
+    mapUnavailable: 'Nie udało się wczytać mapy',
+    mapNoRoute: 'Dodaj kraje do podróży, aby zobaczyć trasę',
+    mapPlay: 'Przeleć trasę',
+    mapPause: 'Pauza',
+    mapZoomIn: 'Przybliż',
+    mapZoomOut: 'Oddal',
+    mapSwitchMode: 'Przełącz globus i płaską mapę',
+    mapVisited: 'Odwiedzono',
+    mapHome: 'Dom',
+    mapOutsideSchengen: 'Poza Schengen',
+    mapUnmark: 'Usuń',
+    mapClose: 'Zamknij',
+    mapRingHint: 'Pierścień to ostatnie 180 dni: czerwone kreski to dni w Schengen, biała to data obliczenia.',
     tabVisited: 'Odwiedzone',
     visitedCountriesLabel: 'krajów',
     visitedWorldLabel: 'świata',
@@ -1416,7 +1491,22 @@ export const translations: Record<Language, TranslationDictionary> = {
     tabTrips: 'Поїздки',
     tabPlanner: 'Планувальник',
     tabCalendar: 'Календар',
-    tabVisited: 'Де я був',
+    mapLabel: 'Карта поїздок і відвіданих країн',
+    mapLoading: 'Завантаження карти…',
+    mapUnavailable: 'Не вдалося завантажити карту',
+    mapNoRoute: 'Додайте країни до поїздок, щоб побачити маршрут',
+    mapPlay: 'Пролетіти маршрут',
+    mapPause: 'Пауза',
+    mapZoomIn: 'Наблизити',
+    mapZoomOut: 'Віддалити',
+    mapSwitchMode: 'Перемкнути глобус і пласку карту',
+    mapVisited: 'Відвідано',
+    mapHome: 'Дім',
+    mapOutsideSchengen: 'Поза Шенгеном',
+    mapUnmark: 'Прибрати',
+    mapClose: 'Закрити',
+    mapRingHint: 'Кільце показує останні 180 днів: червоні поділки це дні в Шенгені, біла це дата розрахунку.',
+    tabVisited: 'Відвідане',
     visitedCountriesLabel: 'країн',
     visitedWorldLabel: 'світу',
     visitedSchengenLabel: 'Шенген',

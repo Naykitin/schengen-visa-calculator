@@ -99,6 +99,13 @@ export const InfoModal: React.FC<InfoModalProps> = ({ isOpen, t, onClose }) => {
               GitHub <ExternalLink className="w-3 h-3" />
             </a>
           </section>
+          <p className="text-[11px] text-slate-500">
+            Map data: Natural Earth,{' '}
+            <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer" className="underline">
+              GeoNames
+            </a>{' '}
+            (CC BY 4.0)
+          </p>
         </div>
       </div>
     </div>

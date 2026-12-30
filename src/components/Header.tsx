@@ -45,7 +45,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="sticky top-0 z-30 bg-slate-950/85 backdrop-blur-md border-b border-slate-800 safe-top px-3 sm:px-6 pb-2.5 sm:pb-4 transition-all w-full overflow-hidden">
-      <div className="max-w-6xl mx-auto flex items-center justify-between gap-1.5 sm:gap-2 min-w-0 w-full">
+      <div className="max-w-[1500px] mx-auto flex items-center justify-between gap-1.5 sm:gap-2 min-w-0 w-full">
         {/* Left: Logo & Title & Profile Switcher */}
         <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink">
           <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-[#08262a] flex items-center justify-center border border-[#1d4448] shrink-0">

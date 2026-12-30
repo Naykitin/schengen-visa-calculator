@@ -1,3 +1,5 @@
+// Usage: npm i --no-save world-atlas@2.0.2 topojson-client d3-geo world-countries && node tools/globe/build-world.mjs src/globe/world.json
+// Borders: Natural Earth (public domain). Land dots and simplified outlines for the globe and the flat map
 import fs from 'fs'
 import {createRequire} from 'module'
 import * as topo from 'topojson-client'
