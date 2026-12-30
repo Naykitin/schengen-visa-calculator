@@ -1,11 +1,11 @@
 import type { TripPlace } from '../lib/countries'
-import { countryName } from '../lib/countries'
+import { SCHENGEN_CODES, WORLD_CODES, countryName, isCountryCode, sanitizePlaces } from '../lib/countries'
 import type { Language } from '../lib/i18n'
 import type { Trip } from '../lib/schengen'
 import { buildSchengenDaysMap, fromDateString, toDateString } from '../lib/schengen'
 import { buildVisited } from '../lib/visited'
 import { subDays } from 'date-fns'
-import { cityKey } from './cityKey'
+import { cityKey, cityKeys } from './cityKey'
 import citiesUrl from './cities.json?url'
 import worldUrl from './world.json?url'
 
@@ -51,11 +51,71 @@ export function loadMapData(): Promise<MapData> {
   return cache
 }
 
+function findCity(cities: CityData, country: string, name: string): [number, number] | undefined {
+  const list = cities[country] ?? {}
+  const key = cityKeys(name).find((k) => k && Object.hasOwn(list, k))
+  return key ? list[key] : undefined
+}
+
+let countryKeys: Map<string, string> | null = null
+
+/** Country by its name in any app language or Russian, which many titles are written in */
+function findCountry(name: string): string | undefined {
+  if (!countryKeys) {
+    countryKeys = new Map()
+    for (const lang of ['en', 'uk', 'de', 'fr', 'pl', 'ru'] as Language[]) {
+      for (const code of WORLD_CODES) countryKeys.set(cityKey(countryName(code, lang)), code)
+    }
+  }
+  return countryKeys.get(cityKey(name))
+}
+
+/**
+ * Reads places from a trip title such as "Alicante — Köln", "Italy (Rome, Florence)" or "🇩🇪 Germany".
+ * A name found in several countries is skipped rather than guessed.
+ */
+export function detectPlaces(title: string, cities: CityData, schengenOnly: boolean): TripPlace[] {
+  const allowed = (code: string) => isCountryCode(code) && (!schengenOnly || SCHENGEN_CODES.includes(code))
+  const found: TripPlace[] = []
+  const flags = title.match(/[\u{1f1e6}-\u{1f1ff}]{2}/gu) ?? []
+  for (const flag of flags) {
+    const country = [...flag].map((c) => String.fromCharCode(c.codePointAt(0)! - 0x1f1a5)).join('')
+    if (allowed(country)) found.push({ country })
+  }
+
+  const read = (text: string): boolean => {
+    const country = findCountry(text)
+    if (country) {
+      if (allowed(country)) found.push({ country })
+      return true
+    }
+    let matches = Object.keys(cities).filter((code) => allowed(code) && findCity(cities, code, text))
+    if (matches.length > 1) {
+      const mentioned = matches.filter((code) => found.some((p) => p.country === code))
+      if (mentioned.length === 1) matches = mentioned
+    }
+    if (matches.length !== 1) return false
+    found.push({ country: matches[0], city: text })
+    return true
+  }
+  for (const part of title.replace(/[\u{1f1e6}-\u{1f1ff}]/gu, ' ').split(/[—–→>,;:/|()+&]|\s-\s/)) {
+    const text = part.trim()
+    // "Düsseldorf-Weeze": try the whole name first, then its parts
+    if (text.length > 1 && !read(text) && text.includes('-')) text.split('-').forEach((p) => p.trim().length > 3 && read(p.trim()))
+  }
+
+  // Drop repeats, and a bare country when one of its cities was found
+  const unique = found.filter(
+    (p, i) =>
+      found.findIndex((q) => q.country === p.country && q.city === p.city) === i &&
+      (p.city || !found.some((q) => q.country === p.country && q.city))
+  )
+  return sanitizePlaces(unique) ?? []
+}
+
 /** Coordinates of the city, or the middle of the country when the city is unknown */
 export function locatePlace(place: TripPlace, { world, cities }: MapData): { lat: number; lon: number } | null {
-  const list = cities[place.country] ?? {}
-  const key = cityKey(place.city ?? '')
-  const city = Object.hasOwn(list, key) ? list[key] : undefined
+  const city = findCity(cities, place.country, place.city ?? '')
   if (city) return { lat: city[0] / 100, lon: city[1] / 100 }
   const country = world.c.find((c) => c[0] === place.country)
   return country ? { lat: country[1], lon: country[2] } : null

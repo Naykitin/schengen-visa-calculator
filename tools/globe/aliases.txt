@@ -1,4 +1,4 @@
-AT Vienna: Відень, Wien, Vienne, Wiedeń
+AT Vienna: Вена, Відень, Wien, Vienne, Wiedeń
 AT Salzburg: Зальцбург, Salzbourg
 AT Innsbruck: Інсбрук
 AT Graz: Грац
@@ -15,7 +15,7 @@ HR Zagreb: Загреб, Zagrzeb
 HR Split: Спліт
 HR Dubrovnik: Дубровник, Dubrownik
 HR Zadar: Задар
-HR Rijeka: Рієка
+HR Rijeka: Риека, Рієка
 HR Pula: Пула
 CZ Prague: Прага, Praha, Prag, Praga
 CZ Brno: Брно, Brünn
@@ -28,7 +28,7 @@ DK Aarhus: Орхус, Århus
 DK Odense: Оденсе
 EE Tallinn: Таллінн, Таллін
 EE Tartu: Тарту
-FI Helsinki: Гельсінкі
+FI Helsinki: Хельсинки, Гельсінкі
 FI Tampere: Тампере
 FI Turku: Турку
 FI Rovaniemi: Рованіємі
@@ -92,14 +92,14 @@ NL Amsterdam: Амстердам
 NL Rotterdam: Роттердам
 NL The Hague: Гаага, Den Haag, La Haye, Haga
 NL Utrecht: Утрехт
-NL Eindhoven: Ейндговен
+NL Eindhoven: Эйндховен, Ейндговен
 NO Oslo: Осло
 NO Bergen: Берген
 NO Tromsø: Тромсе, Tromso
 NO Stavanger: Ставангер
-NO Trondheim: Тронгейм
+NO Trondheim: Тронхейм, Тронгейм
 PL Warsaw: Варшава, Warszawa, Warschau, Varsovie
-PL Kraków: Краків, Krakow, Krakau, Cracow, Cracovie
+PL Kraków: Краков, Краків, Krakow, Krakau, Cracow, Cracovie
 PL Wrocław: Вроцлав, Breslau, Wroclaw
 PL Gdańsk: Гданськ, Danzig, Gdansk
 PL Poznań: Познань, Posen
@@ -110,8 +110,8 @@ PL Szczecin: Щецін, Stettin
 PL Rzeszów: Жешув, Ряшів
 PL Gdynia: Гдиня
 PL Zakopane: Закопане
-PL Przemyśl: Перемишль
-PT Lisbon: Лісабон, Lisboa, Lissabon, Lisbonne, Lizbona
+PL Przemyśl: Перемышль, Перемишль
+PT Lisbon: Лиссабон, Лісабон, Lisboa, Lissabon, Lisbonne, Lizbona
 PT Porto: Порту, Порто, Oporto
 PT Faro: Фару, Фаро
 PT Funchal: Фуншал
@@ -133,7 +133,7 @@ ES Málaga: Малага
 ES Alicante: Аліканте
 ES Bilbao: Більбао
 ES Granada: Гранада, Grenade, Grenada
-ES Palma: Пальма, Palma de Mallorca, Пальма-де-Майорка, Мальорка
+ES Palma: Майорка, Пальма, Palma de Mallorca, Пальма-де-Майорка, Мальорка
 ES Zaragoza: Сарагоса, Saragossa, Saragosse
 ES Las Palmas de Gran Canaria: Лас-Пальмас, Las Palmas
 ES Santa Cruz de Tenerife: Тенерифе, Санта-Крус-де-Тенерифе, Tenerife, Teneriffa, Teneryfa
@@ -160,19 +160,19 @@ CY Nicosia: Нікосія, Nikosia, Nicosie, Nikozja
 CY Limassol: Лімассол, Limasol
 CY Larnaca: Ларнака, Larnaka
 CY Paphos: Пафос, Pafos
-UA Kyiv: Київ, Kiev, Kiew, Kijów
-UA Lviv: Львів, Lemberg, Lwów, Lwow
-UA Odesa: Одеса, Odessa
-UA Kharkiv: Харків, Charkiw, Charków
-UA Dnipro: Дніпро
-UA Zaporizhzhya: Запоріжжя, Zaporizhia, Zaporizhya, Zaporizhzhia, Saporischschja, Zaporoże
-UA Vinnytsya: Вінниця, Vinnytsia, Winnica
+UA Kyiv: Киев, Київ, Kiev, Kiew, Kijów
+UA Lviv: Львов, Львів, Lemberg, Lwów, Lwow
+UA Odesa: Одесса, Одеса, Odessa
+UA Kharkiv: Харьков, Харків, Charkiw, Charków
+UA Dnipro: Днепр, Дніпро
+UA Zaporizhzhya: Запорожье, Запоріжжя, Zaporizhia, Zaporizhya, Zaporizhzhia, Saporischschja, Zaporoże
+UA Vinnytsya: Винница, Вінниця, Vinnytsia, Winnica
 UA Ivano-Frankivsk: Івано-Франківськ, Iwano-Frankiwsk
 UA Uzhgorod: Ужгород, Uzhhorod, Użhorod
-UA Chernivtsi: Чернівці, Czernowitz, Czerniowce
-UA Ternopil: Тернопіль, Tarnopol
+UA Chernivtsi: Черновцы, Чернівці, Czernowitz, Czerniowce
+UA Ternopil: Тернополь, Тернопіль, Tarnopol
 UA Poltava: Полтава, Połtawa
-MD Chisinau: Кишинів, Chișinău, Kischinau, Kiszyniów
+MD Chisinau: Кишинев, Кишинів, Chișinău, Kischinau, Kiszyniów
 RS Belgrade: Белград, Beograd, Belgrad
 RS Novi Sad: Нови Сад, Нові-Сад, Nowy Sad
 ME Podgorica: Подгориця
@@ -189,7 +189,7 @@ GE Tbilisi: Тбілісі, Tiflis
 GE Batumi: Батумі
 AM Yerevan: Єреван, Eriwan, Erevan, Erywań
 AZ Baku: Баку, Bakou
-IL Jerusalem: Єрусалим, Jérusalem, Jerozolima
+IL Jerusalem: Иерусалим, Єрусалим, Jérusalem, Jerozolima
 IL Tel Aviv: Тель-Авів, Tel Awiw
 EG Cairo: Каїр, Kairo, Le Caire, Kair
 EG Hurghada: Хургада, Hourghada
@@ -220,7 +220,7 @@ KZ Almaty: Алмати, Ałmaty
 UZ Tashkent: Ташкент, Taschkent, Tachkent, Taszkent
 US New York City: Нью-Йорк, New York, Nowy Jork, NYC
 US Los Angeles: Лос-Анджелес
-US Miami: Маямі
+US Miami: Майами, Маямі
 US Chicago: Чикаго
 US San Francisco: Сан-Франциско
 US Washington: Вашингтон, Washington DC, Waszyngton

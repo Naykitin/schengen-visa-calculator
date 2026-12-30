@@ -180,6 +180,10 @@ export interface TranslationDictionary {
   mapUnmark: string
   mapClose: string
   mapRingHint: string
+  mapDetectPrompt: string
+  mapDetectTitle: string
+  mapDetectApply: string
+  mapDetectLater: string
   tabVisited: string
   visitedCountriesLabel: string
   visitedWorldLabel: string
@@ -446,6 +450,10 @@ export const translations: Record<Language, TranslationDictionary> = {
     mapUnmark: 'Remove',
     mapClose: 'Close',
     mapRingHint: 'The ring is your last 180 days: red marks are days in Schengen, the white one is the calculation date.',
+    mapDetectPrompt: 'Fill in places from trip titles',
+    mapDetectTitle: 'Places found in titles',
+    mapDetectApply: 'Add to trips',
+    mapDetectLater: 'Not now',
     tabVisited: 'Been there',
     visitedCountriesLabel: 'countries',
     visitedWorldLabel: 'of the world',
@@ -711,6 +719,10 @@ export const translations: Record<Language, TranslationDictionary> = {
     mapUnmark: 'Entfernen',
     mapClose: 'Schließen',
     mapRingHint: 'Der Ring zeigt die letzten 180 Tage: rote Striche sind Tage im Schengen-Raum, der weiße ist das Berechnungsdatum.',
+    mapDetectPrompt: 'Orte aus Reisetiteln übernehmen',
+    mapDetectTitle: 'In Titeln gefundene Orte',
+    mapDetectApply: 'Zu Reisen hinzufügen',
+    mapDetectLater: 'Nicht jetzt',
     tabVisited: 'Besucht',
     visitedCountriesLabel: 'Länder',
     visitedWorldLabel: 'der Welt',
@@ -976,6 +988,10 @@ export const translations: Record<Language, TranslationDictionary> = {
     mapUnmark: 'Retirer',
     mapClose: 'Fermer',
     mapRingHint: 'L’anneau représente les 180 derniers jours : les traits rouges sont les jours dans Schengen, le blanc la date de calcul.',
+    mapDetectPrompt: 'Remplir les lieux depuis les titres',
+    mapDetectTitle: 'Lieux trouvés dans les titres',
+    mapDetectApply: 'Ajouter aux séjours',
+    mapDetectLater: 'Plus tard',
     tabVisited: 'Visités',
     visitedCountriesLabel: 'pays',
     visitedWorldLabel: 'du monde',
@@ -1241,6 +1257,10 @@ export const translations: Record<Language, TranslationDictionary> = {
     mapUnmark: 'Usuń',
     mapClose: 'Zamknij',
     mapRingHint: 'Pierścień to ostatnie 180 dni: czerwone kreski to dni w Schengen, biała to data obliczenia.',
+    mapDetectPrompt: 'Uzupełnij miejsca z tytułów',
+    mapDetectTitle: 'Miejsca znalezione w tytułach',
+    mapDetectApply: 'Dodaj do podróży',
+    mapDetectLater: 'Nie teraz',
     tabVisited: 'Odwiedzone',
     visitedCountriesLabel: 'krajów',
     visitedWorldLabel: 'świata',
@@ -1506,6 +1526,10 @@ export const translations: Record<Language, TranslationDictionary> = {
     mapUnmark: 'Прибрати',
     mapClose: 'Закрити',
     mapRingHint: 'Кільце показує останні 180 днів: червоні поділки це дні в Шенгені, біла це дата розрахунку.',
+    mapDetectPrompt: 'Заповнити місця з назв поїздок',
+    mapDetectTitle: 'Місця, знайдені в назвах',
+    mapDetectApply: 'Додати до поїздок',
+    mapDetectLater: 'Не зараз',
     tabVisited: 'Відвідане',
     visitedCountriesLabel: 'країн',
     visitedWorldLabel: 'світу',

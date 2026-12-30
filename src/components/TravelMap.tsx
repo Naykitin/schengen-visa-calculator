@@ -1,14 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Minus, Pause, Play, Plus, X } from 'lucide-react'
+import { MapPin, Minus, Pause, Play, Plus, X } from 'lucide-react'
 import type { TripPlace } from '../lib/countries'
-import { SCHENGEN_CODES, countryName, isCountryCode } from '../lib/countries'
+import { SCHENGEN_CODES, countryName, formatPlaces, isCountryCode } from '../lib/countries'
 import type { Language, TranslationDictionary } from '../lib/i18n'
 import type { Trip } from '../lib/schengen'
 import { toDateString } from '../lib/schengen'
 import { addVisitedMark, buildVisited, removeVisitedCountry } from '../lib/visited'
 import { triggerHaptic } from '../lib/haptics'
 import type { MapData } from '../globe/data'
-import { buildKinds, buildRing, buildStops, loadMapData } from '../globe/data'
+import { buildKinds, buildRing, buildStops, detectPlaces, loadMapData } from '../globe/data'
 import type { GlobeHandle } from '../globe/scene'
 import { FlatMap } from '../globe/FlatMap'
 
@@ -32,6 +32,7 @@ interface TravelMapProps {
   t: TranslationDictionary
   onChangeMarks: (marks: TripPlace[]) => void
   onRingVisible: (visible: boolean) => void
+  onFillPlaces: (places: Record<string, TripPlace[]>) => void
 }
 
 export const TravelMap: React.FC<TravelMapProps> = ({
@@ -44,6 +45,7 @@ export const TravelMap: React.FC<TravelMapProps> = ({
   t,
   onChangeMarks,
   onRingVisible,
+  onFillPlaces,
 }) => {
   const [data, setData] = useState<MapData | null>(null)
   const [failed, setFailed] = useState(false)
@@ -185,6 +187,25 @@ export const TravelMap: React.FC<TravelMapProps> = ({
     setMode(next)
   }
 
+  // Trips made before places existed often name them in the title
+  const detected = useMemo(
+    () =>
+      data
+        ? trips
+            .filter((trip) => trip.title && !trip.places?.length)
+            .map((trip) => ({ id: trip.id, title: trip.title, places: detectPlaces(trip.title ?? '', data.cities, !isResident) }))
+            .filter((item) => item.places.length > 0)
+        : [],
+    [data, trips, isResident]
+  )
+  const [isDetectOpen, setIsDetectOpen] = useState(false)
+
+  const handleFillPlaces = () => {
+    triggerHaptic('success')
+    setIsDetectOpen(false)
+    onFillPlaces(Object.fromEntries(detected.map((item) => [item.id, item.places])))
+  }
+
   const iconButton =
     'w-11 h-11 flex items-center justify-center rounded-xl text-slate-200 hover:bg-slate-700/70 active:scale-95 transition-all shrink-0'
   const hasRoute = stableStops.length > 1
@@ -262,6 +283,43 @@ export const TravelMap: React.FC<TravelMapProps> = ({
             </div>
           )}
 
+          {detected.length > 0 && !selected && !isDetectOpen && (
+            <button
+              onClick={() => setIsDetectOpen(true)}
+              className="pointer-events-auto max-w-full min-h-[44px] flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-4 rounded-2xl shadow-xl active:scale-95 transition-all"
+            >
+              <MapPin className="w-4 h-4 shrink-0" />
+              {t.mapDetectPrompt} ({detected.length})
+            </button>
+          )}
+          {detected.length > 0 && isDetectOpen && (
+            <div className="pointer-events-auto w-full max-w-sm bg-slate-900 border border-slate-700 rounded-2xl p-3 shadow-xl">
+              <p className="text-sm font-bold text-white mb-2">{t.mapDetectTitle}</p>
+              <ul className="max-h-40 overflow-y-auto divide-y divide-slate-800 mb-3">
+                {detected.map((item) => (
+                  <li key={item.id} className="py-1.5">
+                    <p className="text-xs text-slate-400 break-words">{item.title}</p>
+                    <p className="text-xs font-semibold text-slate-100 break-words">{formatPlaces(item.places, lang)}</p>
+                  </li>
+                ))}
+              </ul>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => setIsDetectOpen(false)}
+                  className="min-h-[44px] rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200"
+                >
+                  {t.mapDetectLater}
+                </button>
+                <button
+                  onClick={handleFillPlaces}
+                  className="min-h-[44px] rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white"
+                >
+                  {t.mapDetectApply}
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="pointer-events-auto max-w-full flex items-center bg-slate-900/90 border border-slate-800 rounded-2xl p-1">
             {hasRoute && mode === '3d' && (
               <>
@@ -276,7 +334,7 @@ export const TravelMap: React.FC<TravelMapProps> = ({
                 <span className="text-xs text-slate-200 truncate px-1 min-w-0">{legText}</span>
               </>
             )}
-            {!hasRoute && <span className="text-xs text-slate-400 px-3 leading-tight">{t.mapNoRoute}</span>}
+            {!hasRoute && detected.length === 0 && <span className="text-xs text-slate-400 px-3 leading-tight">{t.mapNoRoute}</span>}
             <button onClick={() => zoomBy(1 / 1.3)} aria-label={t.mapZoomOut} className={iconButton}>
               <Minus className="w-4 h-4" />
             </button>

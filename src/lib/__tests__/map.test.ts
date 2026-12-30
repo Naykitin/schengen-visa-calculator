@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import cities from '../../globe/cities.json'
 import type { MapData } from '../../globe/data'
-import { buildKinds, buildRing, buildStops, locatePlace } from '../../globe/data'
+import { buildKinds, buildRing, buildStops, detectPlaces, locatePlace } from '../../globe/data'
 import world from '../../globe/world.json'
 import type { Trip } from '../schengen'
 import { calculateSchengenSummary } from '../schengen'
@@ -20,6 +20,20 @@ describe('Travel map data', () => {
     expect(locatePlace({ country: 'IT', city: 'No such town' }, data)).toEqual(italy)
     expect(locatePlace({ country: 'IT', city: 'constructor' }, data)).toEqual(italy)
     expect(locatePlace({ country: 'TV' }, data)).toBeNull()
+  })
+
+  it('reads places from trip titles', () => {
+    const read = (title: string) => detectPlaces(title, data.cities, true)
+    expect(read('Аликанте — Кёльн')).toEqual([{ country: 'ES', city: 'Аликанте' }, { country: 'DE', city: 'Кёльн' }])
+    expect(read('Аликанте — Дюссельдорф-Веце')).toEqual([{ country: 'ES', city: 'Аликанте' }, { country: 'DE', city: 'Дюссельдорф' }])
+    expect(read('Аликанте — Падерборн')).toEqual([{ country: 'ES', city: 'Аликанте' }, { country: 'DE', city: 'Падерборн' }])
+    expect(read('🇩🇪 Germany')).toEqual([{ country: 'DE' }])
+    expect(read('Italy (Rome, Florence)')).toEqual([{ country: 'IT', city: 'Rome' }, { country: 'IT', city: 'Florence' }])
+    expect(read('Konferencja, Warszawa')).toEqual([{ country: 'PL', city: 'Warszawa' }])
+    for (const title of ['Vacation', 'Отпуск с семьёй', 'London - Tokyo', '']) expect(read(title)).toEqual([])
+    for (const place of read('Аликанте — Падерборн')) {
+      expect(locatePlace(place, data)).not.toEqual(locatePlace({ country: place.country }, data))
+    }
   })
 
   it('builds the route by date and marks future trips as planned', () => {

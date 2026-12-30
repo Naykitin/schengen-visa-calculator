@@ -36,6 +36,7 @@ const SKY = 0x8fd8f5
 const MIN_ZOOM = 0.9
 const MAX_ZOOM = 3.2
 const FOV = 32
+const CONTROLS_HEIGHT = 64 // the control bar lies over the bottom of the canvas
 const KIND_ID: Record<CountryKind, number> = { visited: 1, planned: 2, home: 3 }
 
 const onSphere = (lat: number, lon: number, r = 1) =>
@@ -335,9 +336,12 @@ export function createGlobe(
     height = Math.max(1, canvas.clientHeight)
     renderer.setSize(width, height, false)
     camera.aspect = width / height
+    // Centre the globe in the free area above the controls
+    camera.setViewOffset(width, height, 0, CONTROLS_HEIGHT / 2, width, height)
     const half = Math.tan((FOV / 2) * RAD)
+    const free = Math.max(0.5, 1 - CONTROLS_HEIGHT / height)
     const [h, w] = ringDays ? [1.14, 1.3] : [1.08, 1.1]
-    base = 1 + Math.max(h / half, w / (half * camera.aspect))
+    base = 1 + Math.max(h / (half * free), w / (half * camera.aspect))
     camera.updateProjectionMatrix()
     wake()
   }

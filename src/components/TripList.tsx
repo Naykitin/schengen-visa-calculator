@@ -188,15 +188,6 @@ export const TripList: React.FC<TripListProps> = ({
                   </div>
 
                   <div className="flex items-center gap-1.5 opacity-90 group-hover:opacity-100 transition-opacity">
-                    {trip.ongoing && onEndOngoingTrip && (
-                      <button
-                        onClick={() => onEndOngoingTrip(trip.id)}
-                        className="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold px-2.5 py-1 rounded-xl shadow-md shadow-emerald-600/30 active:scale-95 transition-all"
-                        title={isResidentMode ? t.returnedTodayBtn : t.departedSchengenTodayBtn}
-                      >
-                        {isResidentMode ? t.returnedTodayBtn : t.departedSchengenTodayBtn}
-                      </button>
-                    )}
                     <button
                       onClick={() => onEditTrip(trip)}
                       className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-700/80 transition-colors"
@@ -214,6 +205,14 @@ export const TripList: React.FC<TripListProps> = ({
                   </div>
                 </div>
               </div>
+              {trip.ongoing && onEndOngoingTrip && (
+                <button
+                  onClick={() => onEndOngoingTrip(trip.id)}
+                  className="mt-3 w-full min-h-[44px] flex items-center justify-center bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold px-3 rounded-xl active:scale-95 transition-all"
+                >
+                  {isResidentMode ? t.returnedTodayBtn : t.departedSchengenTodayBtn}
+                </button>
+              )}
             </div>
           )
         })}

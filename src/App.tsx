@@ -106,6 +106,20 @@ export function App() {
 
   const [isRingVisible, setIsRingVisible] = useState(false)
 
+  // The floating "+" steps aside while scrolling down, so that it does not cover the content
+  const [isAddHidden, setIsAddHidden] = useState(false)
+  useEffect(() => {
+    let last = window.scrollY
+    const handleScroll = () => {
+      const y = window.scrollY
+      if (Math.abs(y - last) < 12) return
+      setIsAddHidden(y > last && y > 40)
+      last = y
+    }
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [])
+
   // Modals state
   const [isTripModalOpen, setIsTripModalOpen] = useState(false)
   const [editingTrip, setEditingTrip] = useState<Trip | null>(null)
@@ -370,6 +384,9 @@ export function App() {
     setEditingTrip(null)
   }
 
+  const handleFillPlaces = (places: Record<string, TripPlace[]>) =>
+    updateCurrentProfileTrips((trips) => trips.map((t) => (places[t.id] ? { ...t, places: places[t.id] } : t)))
+
   const handleDeleteTrip = (tripId: string) => {
     triggerHaptic('medium')
     updateCurrentProfileTrips((trips) => trips.filter((t) => t.id !== tripId))
@@ -485,7 +502,7 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen min-h-[100dvh] bg-slate-950 text-slate-100 flex flex-col pb-20 sm:pb-8 selection:bg-blue-600/30 selection:text-blue-200">
+    <div className="min-h-screen min-h-[100dvh] bg-slate-950 text-slate-100 flex flex-col pb-28 sm:pb-8 selection:bg-blue-600/30 selection:text-blue-200">
       {/* Top Header */}
       <Header
         lang={lang}
@@ -518,6 +535,7 @@ export function App() {
                 t={t}
                 onChangeMarks={handleChangeVisited}
                 onRingVisible={setIsRingVisible}
+                onFillPlaces={handleFillPlaces}
               />
             </Suspense>
           )}
@@ -705,7 +723,7 @@ export function App() {
       {/* =========================================================================
           MOBILE BOTTOM FLOATING ACTION BUTTON
          ========================================================================= */}
-      <div className="sm:hidden fixed bottom-4 right-4 z-40 safe-mb-bottom">
+      <div className={`sm:hidden fixed bottom-4 right-4 z-40 safe-mb-bottom transition-transform duration-200 ${isAddHidden ? 'translate-y-28' : ''}`}>
         <button
           onClick={handleAddTrip}
           className="w-14 h-14 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white shadow-xl shadow-blue-600/40 flex items-center justify-center border border-blue-400/30 active:scale-95 transition-all"
