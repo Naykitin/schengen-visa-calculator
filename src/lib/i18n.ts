@@ -165,6 +165,14 @@ export interface TranslationDictionary {
   tabTrips: string
   tabPlanner: string
   tabCalendar: string
+  tabVisited: string
+  visitedCountriesLabel: string
+  visitedWorldLabel: string
+  visitedSchengenLabel: string
+  visitedAddBtn: string
+  visitedFromTrips: string
+  visitedEmpty: string
+  visitedHint: string
 
   // Trip List
   tripsHistoryTitle: string
@@ -184,7 +192,7 @@ export interface TranslationDictionary {
   entryDateLabel: string
   exitDateLabel: string
   placesLabel: string
-  countryNotSelected: string
+  countryPlaceholder: string
   cityPlaceholder: string
   addPlaceBtn: string
   removePlaceBtn: string
@@ -408,6 +416,14 @@ export const translations: Record<Language, TranslationDictionary> = {
     tabTrips: 'Trips',
     tabPlanner: 'Planner',
     tabCalendar: 'Calendar',
+    tabVisited: 'Been there',
+    visitedCountriesLabel: 'countries',
+    visitedWorldLabel: 'of the world',
+    visitedSchengenLabel: 'Schengen',
+    visitedAddBtn: 'Mark as visited',
+    visitedFromTrips: 'from trips',
+    visitedEmpty: 'Mark the first country you have been to. Countries from your trips appear here on their own.',
+    visitedHint: 'Marks without dates do not affect the 90/180 calculation.',
 
     tripsHistoryTitle: 'Trip History & Plans',
     noTripsTitle: 'No trips added yet',
@@ -425,7 +441,7 @@ export const translations: Record<Language, TranslationDictionary> = {
     entryDateLabel: 'Entry Date (First Day in Schengen)',
     exitDateLabel: 'Exit Date (Last Day in Schengen)',
     placesLabel: 'Countries and cities (optional)',
-    countryNotSelected: 'Country not selected',
+    countryPlaceholder: 'Country',
     cityPlaceholder: 'City',
     addPlaceBtn: 'Add another place',
     removePlaceBtn: 'Remove place',
@@ -508,7 +524,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       'Multi-Profile Freedom: Maintain separate profiles on the same device — e.g. one for your EU Residence & Tax status, and another for visiting family members under the 90/180 rule.',
     infoOpenSourceBadge: 'Open-Source (MIT License)',
 
-    desktopShortcutsHint: 'Shortcuts: N — new trip, Esc — close modal, 1/2/3 — switch views',
+    desktopShortcutsHint: 'Shortcuts: N — new trip, Esc — close modal, 1/2/3/4 — switch views',
 
     // Legal Disclaimer & Footer
     disclaimerTitle: 'Legal Disclaimer',
@@ -650,6 +666,14 @@ export const translations: Record<Language, TranslationDictionary> = {
     tabTrips: 'Reisen',
     tabPlanner: 'Planer',
     tabCalendar: 'Kalender',
+    tabVisited: 'Besucht',
+    visitedCountriesLabel: 'Länder',
+    visitedWorldLabel: 'der Welt',
+    visitedSchengenLabel: 'Schengen',
+    visitedAddBtn: 'Als besucht markieren',
+    visitedFromTrips: 'aus Reisen',
+    visitedEmpty: 'Markieren Sie das erste Land, in dem Sie waren. Länder aus Ihren Reisen erscheinen hier automatisch.',
+    visitedHint: 'Markierungen ohne Datum beeinflussen die 90/180-Berechnung nicht.',
 
     tripsHistoryTitle: 'Reiseverlauf & Pläne',
     noTripsTitle: 'Noch keine Reisen erfasst',
@@ -667,7 +691,7 @@ export const translations: Record<Language, TranslationDictionary> = {
     entryDateLabel: 'Einreisedatum (Erster Tag im Schengen-Raum)',
     exitDateLabel: 'Ausreisedatum (Letzter Tag im Schengen-Raum)',
     placesLabel: 'Länder und Städte (optional)',
-    countryNotSelected: 'Kein Land ausgewählt',
+    countryPlaceholder: 'Land',
     cityPlaceholder: 'Stadt',
     addPlaceBtn: 'Weiteren Ort hinzufügen',
     removePlaceBtn: 'Ort entfernen',
@@ -750,7 +774,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       'Mehrere Profile: Sie können Profile für Ihre EU-Residenz und separate Profile für touristische Visa von Familienmitgliedern anlegen.',
     infoOpenSourceBadge: 'Open-Source (MIT-Lizenz)',
 
-    desktopShortcutsHint: 'Tastenkürzel: N — neue Reise, Esc — schließen, 1/2/3 — Ansichten',
+    desktopShortcutsHint: 'Tastenkürzel: N — neue Reise, Esc — schließen, 1/2/3/4 — Ansichten',
 
     // Legal Disclaimer & Footer
     disclaimerTitle: 'Rechtlicher Hinweis',
@@ -892,6 +916,14 @@ export const translations: Record<Language, TranslationDictionary> = {
     tabTrips: 'Séjours',
     tabPlanner: 'Planificateur',
     tabCalendar: 'Calendrier',
+    tabVisited: 'Visités',
+    visitedCountriesLabel: 'pays',
+    visitedWorldLabel: 'du monde',
+    visitedSchengenLabel: 'Schengen',
+    visitedAddBtn: 'Marquer comme visité',
+    visitedFromTrips: 'des séjours',
+    visitedEmpty: 'Marquez le premier pays où vous êtes allé. Les pays de vos séjours apparaissent ici automatiquement.',
+    visitedHint: 'Les pays marqués sans date n’ont aucun effet sur le calcul 90/180.',
 
     tripsHistoryTitle: 'Historique des séjours & Projets',
     noTripsTitle: 'Aucun séjour enregistré',
@@ -909,7 +941,7 @@ export const translations: Record<Language, TranslationDictionary> = {
     entryDateLabel: 'Date d\'entrée (Premier jour dans Schengen)',
     exitDateLabel: 'Date de sortie (Dernier jour dans Schengen)',
     placesLabel: 'Pays et villes (facultatif)',
-    countryNotSelected: 'Aucun pays sélectionné',
+    countryPlaceholder: 'Pays',
     cityPlaceholder: 'Ville',
     addPlaceBtn: 'Ajouter un autre lieu',
     removePlaceBtn: 'Supprimer le lieu',
@@ -992,7 +1024,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       'Multi-profils : gérez un profil pour votre résidence fiscale et un profil séparé pour vos proches en visite touristique.',
     infoOpenSourceBadge: 'Open-Source (Licence MIT)',
 
-    desktopShortcutsHint: 'Raccourcis : N — nouveau séjour, Échap — fermer, 1/2/3 — onglets',
+    desktopShortcutsHint: 'Raccourcis : N — nouveau séjour, Échap — fermer, 1/2/3/4 — onglets',
 
     // Legal Disclaimer & Footer
     disclaimerTitle: 'Avertissement juridique',
@@ -1134,6 +1166,14 @@ export const translations: Record<Language, TranslationDictionary> = {
     tabTrips: 'Wyjazdy',
     tabPlanner: 'Planer',
     tabCalendar: 'Kalendarz',
+    tabVisited: 'Odwiedzone',
+    visitedCountriesLabel: 'krajów',
+    visitedWorldLabel: 'świata',
+    visitedSchengenLabel: 'Schengen',
+    visitedAddBtn: 'Oznacz jako odwiedzone',
+    visitedFromTrips: 'z podróży',
+    visitedEmpty: 'Oznacz pierwszy odwiedzony kraj. Kraje z Twoich podróży pojawią się tu same.',
+    visitedHint: 'Oznaczenia bez dat nie wpływają na obliczenia 90/180.',
 
     tripsHistoryTitle: 'Historia wyjazdów i plany',
     noTripsTitle: 'Brak dodanych podróży',
@@ -1151,7 +1191,7 @@ export const translations: Record<Language, TranslationDictionary> = {
     entryDateLabel: 'Data wjazdu (Pierwszy dzień w Schengen)',
     exitDateLabel: 'Data wyjazdu (Ostatni dzień w Schengen)',
     placesLabel: 'Kraje i miasta (opcjonalnie)',
-    countryNotSelected: 'Nie wybrano kraju',
+    countryPlaceholder: 'Kraj',
     cityPlaceholder: 'Miasto',
     addPlaceBtn: 'Dodaj kolejne miejsce',
     removePlaceBtn: 'Usuń miejsce',
@@ -1234,7 +1274,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       'Wiele profili: możesz prowadzić jeden profil dla swojej rezydentury UE, a inny dla turystycznych podróży członków rodziny.',
     infoOpenSourceBadge: 'Open-Source (Licencja MIT)',
 
-    desktopShortcutsHint: 'Skróty: N — nowa podróż, Esc — zamknij, 1/2/3 — zakładki',
+    desktopShortcutsHint: 'Skróty: N — nowa podróż, Esc — zamknij, 1/2/3/4 — zakładki',
 
     // Legal Disclaimer & Footer
     disclaimerTitle: 'Zastrzeżenie prawne',
@@ -1376,6 +1416,14 @@ export const translations: Record<Language, TranslationDictionary> = {
     tabTrips: 'Поїздки',
     tabPlanner: 'Планувальник',
     tabCalendar: 'Календар',
+    tabVisited: 'Де я був',
+    visitedCountriesLabel: 'країн',
+    visitedWorldLabel: 'світу',
+    visitedSchengenLabel: 'Шенген',
+    visitedAddBtn: 'Позначити',
+    visitedFromTrips: 'з поїздок',
+    visitedEmpty: 'Позначте першу країну, де ви були. Країни з ваших поїздок зʼявляться тут самі.',
+    visitedHint: 'Позначки без дат не впливають на розрахунок 90/180.',
 
     tripsHistoryTitle: 'Історія та плани поїздок',
     noTripsTitle: 'Поїздок поки не додано',
@@ -1393,7 +1441,7 @@ export const translations: Record<Language, TranslationDictionary> = {
     entryDateLabel: 'Дата вʼїзду (перший день у Шенгені)',
     exitDateLabel: 'Дата виїзду (останній день у Шенгені)',
     placesLabel: 'Країни та міста (необовʼязково)',
-    countryNotSelected: 'Країну не вибрано',
+    countryPlaceholder: 'Країна',
     cityPlaceholder: 'Місто',
     addPlaceBtn: 'Додати ще місце',
     removePlaceBtn: 'Прибрати місце',
@@ -1477,7 +1525,7 @@ export const translations: Record<Language, TranslationDictionary> = {
       'Окремі профілі: у нашому застосунку ви можете створити один профіль для своєї посвідки на проживання/Автономо в будь-якій країні ЄС, а інший — для туристичного шенгенського паспорта родичів.',
     infoOpenSourceBadge: 'Open-Source (MIT License)',
 
-    desktopShortcutsHint: 'Гарячі клавіші: N — нова поїздка, Esc — закрити, 1/2/3 — вкладки',
+    desktopShortcutsHint: 'Гарячі клавіші: N — нова поїздка, Esc — закрити, 1/2/3/4 — вкладки',
 
     // Legal Disclaimer & Footer
     disclaimerTitle: 'Правове застереження',

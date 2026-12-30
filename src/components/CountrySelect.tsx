@@ -48,7 +48,7 @@ export const CountrySelect: React.FC<CountrySelectProps> = ({
       aria-label={t.destinationCountryLabel}
       className={`w-full min-w-0 h-11 bg-slate-950 border border-slate-700 rounded-xl px-3 text-base sm:text-sm text-slate-100 focus:outline-none focus:border-blue-500 transition-colors cursor-pointer ${className}`}
     >
-      <option value="">{t.countryNotSelected}</option>
+      <option value="">{t.countryPlaceholder}</option>
       {!isListed && renderOption(value, countryName(value, lang))}
       {schengenOnly ? (
         schengen.map((c) => renderOption(c.code, c.name))

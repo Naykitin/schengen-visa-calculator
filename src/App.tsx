@@ -4,6 +4,7 @@ import {
   Compass,
   ExternalLink,
   ListFilter,
+  MapPinned,
   Plus,
 } from 'lucide-react'
 import { Header } from './components/Header'
@@ -11,6 +12,7 @@ import { StatusCard } from './components/StatusCard'
 import { TripList } from './components/TripList'
 import { PlannerView } from './components/PlannerView'
 import { CalendarView } from './components/CalendarView'
+import { VisitedView } from './components/VisitedView'
 import type { Trip } from './lib/schengen'
 import type { TripPlace } from './lib/countries'
 import type { Language } from './lib/i18n'
@@ -99,8 +101,8 @@ export function App() {
 
   // Active view date and state
   const [referenceDate, setReferenceDate] = useState(() => toDateString(new Date()))
-  const [activeTab, setActiveTab] = useState<'trips' | 'planner' | 'calendar'>('trips')
-  const [desktopSideTab, setDesktopSideTab] = useState<'planner' | 'calendar'>('planner')
+  const [activeTab, setActiveTab] = useState<'trips' | 'planner' | 'calendar' | 'visited'>('trips')
+  const [desktopSideTab, setDesktopSideTab] = useState<'planner' | 'calendar' | 'visited'>('planner')
 
   // Modals state
   const [isTripModalOpen, setIsTripModalOpen] = useState(false)
@@ -248,6 +250,10 @@ export function App() {
         return
       }
 
+      // Do not treat typing in a field or browser shortcuts as app hotkeys
+      const target = e.target as HTMLElement | null
+      if (e.ctrlKey || e.metaKey || e.altKey || target?.closest?.('input, select, textarea')) return
+
       if (e.key === 'n' || e.key === 'N' || e.key === 'т' || e.key === 'Т') {
         e.preventDefault()
         handleAddTrip()
@@ -259,6 +265,9 @@ export function App() {
       } else if (e.key === '3') {
         setActiveTab('calendar')
         setDesktopSideTab('calendar')
+      } else if (e.key === '4') {
+        setActiveTab('visited')
+        setDesktopSideTab('visited')
       }
     }
 
@@ -319,6 +328,8 @@ export function App() {
       profiles: prev.profiles.map((p) => (p.id === profileId ? { ...p, ...updates } : p)),
     }))
   }
+
+  const handleChangeVisited = (visited: TripPlace[]) => handleUpdateProfile(activeProfile.id, { visited })
 
   const handleDeleteProfile = (profileId: string) => {
     setAppData((prev) => {
@@ -539,7 +550,7 @@ export function App() {
           {/* Right Column (Dual-Screen Right Screen / Desktop Sidebar): Planner & Calendar */}
           <div className="lg:col-span-5 space-y-4 dual-screen-right sticky top-20">
             {/* Desktop side panel tab switcher */}
-            <div className="grid grid-cols-2 p-1 bg-slate-900/90 border border-slate-800 rounded-2xl">
+            <div className="grid grid-cols-3 p-1 bg-slate-900/90 border border-slate-800 rounded-2xl">
               <button
                 onClick={() => {
                   setDesktopSideTab('planner')
@@ -569,6 +580,21 @@ export function App() {
                 <CalendarDays className="w-4 h-4" />
                 <span>{t.tabCalendar}</span>
               </button>
+
+              <button
+                onClick={() => {
+                  setDesktopSideTab('visited')
+                  triggerHaptic('light')
+                }}
+                className={`flex items-center justify-center gap-2 py-2 px-3 text-xs font-semibold rounded-xl transition-all ${
+                  desktopSideTab === 'visited'
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <MapPinned className="w-4 h-4" />
+                <span>{t.tabVisited}</span>
+              </button>
             </div>
 
             <div className="animate-fade-in">
@@ -578,6 +604,14 @@ export function App() {
                   lang={lang}
                   t={t}
                   onAddPlannedTrip={handleAddPlannedTrip}
+                />
+              ) : desktopSideTab === 'visited' ? (
+                <VisitedView
+                  trips={currentTrips}
+                  marks={activeProfile.visited}
+                  lang={lang}
+                  t={t}
+                  onChange={handleChangeVisited}
                 />
               ) : (
                 <CalendarView
@@ -623,13 +657,13 @@ export function App() {
           />
 
           {/* Tablet & Mobile Tab Switcher */}
-          <div className="grid grid-cols-3 p-1 bg-slate-900 border border-slate-800 rounded-2xl">
+          <div className="grid grid-cols-4 p-1 bg-slate-900 border border-slate-800 rounded-2xl">
             <button
               onClick={() => {
                 setActiveTab('trips')
                 triggerHaptic('light')
               }}
-              className={`flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs font-semibold rounded-xl transition-all min-h-[44px] ${
+              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-2.5 px-1 sm:px-2 text-[11px] sm:text-xs font-semibold rounded-xl transition-all min-h-[44px] ${
                 activeTab === 'trips'
                   ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
                   : 'text-slate-400 hover:text-slate-200'
@@ -644,7 +678,7 @@ export function App() {
                 setActiveTab('planner')
                 triggerHaptic('light')
               }}
-              className={`flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs font-semibold rounded-xl transition-all min-h-[44px] ${
+              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-2.5 px-1 sm:px-2 text-[11px] sm:text-xs font-semibold rounded-xl transition-all min-h-[44px] ${
                 activeTab === 'planner'
                   ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
                   : 'text-slate-400 hover:text-slate-200'
@@ -659,7 +693,7 @@ export function App() {
                 setActiveTab('calendar')
                 triggerHaptic('light')
               }}
-              className={`flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs font-semibold rounded-xl transition-all min-h-[44px] ${
+              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-2.5 px-1 sm:px-2 text-[11px] sm:text-xs font-semibold rounded-xl transition-all min-h-[44px] ${
                 activeTab === 'calendar'
                   ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
                   : 'text-slate-400 hover:text-slate-200'
@@ -667,6 +701,21 @@ export function App() {
             >
               <CalendarDays className="w-4 h-4 shrink-0" />
               <span>{t.tabCalendar}</span>
+            </button>
+
+            <button
+              onClick={() => {
+                setActiveTab('visited')
+                triggerHaptic('light')
+              }}
+              className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 py-2 sm:py-2.5 px-1 sm:px-2 text-[11px] sm:text-xs font-semibold rounded-xl transition-all min-h-[44px] ${
+                activeTab === 'visited'
+                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <MapPinned className="w-4 h-4 shrink-0" />
+              <span>{t.tabVisited}</span>
             </button>
           </div>
 
@@ -693,6 +742,16 @@ export function App() {
                 lang={lang}
                 t={t}
                 onAddPlannedTrip={handleAddPlannedTrip}
+              />
+            )}
+
+            {activeTab === 'visited' && (
+              <VisitedView
+                trips={currentTrips}
+                marks={activeProfile.visited}
+                lang={lang}
+                t={t}
+                onChange={handleChangeVisited}
               />
             )}
 

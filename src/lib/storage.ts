@@ -1,6 +1,8 @@
 import { get, set } from 'idb-keyval'
 import type { Trip } from './schengen'
+import type { TripPlace } from './countries'
 import { sanitizePlaces } from './countries'
+import { MAX_VISITED } from './visited'
 import { decodeEntities, isValidDateString, safeJsonParse, sanitizeString } from './sanitize'
 
 export type ProfileMode = 'schengen' | 'eu_resident'
@@ -50,6 +52,7 @@ export interface Profile {
   taxTargetDays?: number // Default: 183 days
   customAbsenceLimit?: number // Default: 182 days
   trips: Trip[]
+  visited?: TripPlace[] // Places marked by hand without dates; never affect day counting
 }
 
 export interface AppStorageData {
@@ -250,6 +253,7 @@ export function parseBackupJson(jsonContent: string, currentData: AppStorageData
           taxTargetDays,
           customAbsenceLimit,
           trips: sanitizeTripsList(p.trips),
+          visited: sanitizePlaces(p.visited, MAX_VISITED),
         })
       }
     }

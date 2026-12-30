@@ -66,11 +66,11 @@ export function formatPlaces(places: TripPlace[] | undefined, lang: Language): s
  * so trips without places keep their original shape. City names are kept unescaped (React escapes on
  * render), otherwise "L'Aquila" would turn into "L&#39;Aquila".
  */
-export function sanitizePlaces(raw: unknown): TripPlace[] | undefined {
+export function sanitizePlaces(raw: unknown, limit = MAX_TRIP_PLACES): TripPlace[] | undefined {
   if (!Array.isArray(raw)) return undefined
   const places: TripPlace[] = []
   for (const item of raw) {
-    if (places.length >= MAX_TRIP_PLACES) break
+    if (places.length >= limit) break
     if (!isCountryCode(item?.country)) continue
     const city =
       typeof item.city === 'string'
