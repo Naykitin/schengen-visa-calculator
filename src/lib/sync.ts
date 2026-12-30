@@ -1,4 +1,6 @@
+import { del, get, set } from 'idb-keyval'
 import type { AppStorageData } from './storage'
+import { isPristine, mergeData, sameData } from './syncMerge'
 
 const SYNC_KEY_STORAGE = 'schengen_sync_key_v1'
 const LAST_SYNC_STORAGE = 'schengen_last_sync_timestamp'
@@ -71,20 +73,24 @@ export function saveSyncPreferences(
   }
 }
 
+export class VaultNotFoundError extends Error {}
+
 /**
  * Pull vault data from Cloudflare D1
  */
 export async function fetchRemoteVault(
   syncKey: string
 ): Promise<{ payload: AppStorageData; updatedAt: number }> {
-  const response = await fetch(`/api/sync/${encodeURIComponent(syncKey)}`, {
+  const response = await fetch(`/api/sync/${encodeURIComponent(syncKey)}?t=${Date.now()}`, {
+    // The unique address also gets past service workers of older versions, which cached these answers
     method: 'GET',
+    cache: 'no-store',
     headers: { 'Accept': 'application/json' },
   })
 
   if (!response.ok) {
     if (response.status === 404) {
-      throw new Error('Vault not found on server')
+      throw new VaultNotFoundError('Vault not found on server')
     }
     const err = await response.json().catch(() => ({}))
     throw new Error(err.error || `Server error (${response.status})`)
@@ -100,12 +106,14 @@ export async function fetchRemoteVault(
 export async function pushLocalVault(
   syncKey: string,
   payload: AppStorageData,
-  updatedAt: number = Date.now()
+  updatedAt: number = Date.now(),
+  /** Version this change is based on, null for a new vault. The server refuses if it has moved on */
+  baseUpdatedAt?: number | null
 ): Promise<{ success: boolean; conflict?: boolean; remoteData?: AppStorageData; remoteUpdatedAt?: number }> {
   const response = await fetch(`/api/sync/${encodeURIComponent(syncKey)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ payload, updatedAt }),
+    body: JSON.stringify({ payload, updatedAt, baseUpdatedAt }),
   })
 
   if (response.status === 409) {
@@ -125,6 +133,70 @@ export async function pushLocalVault(
   }
 
   return { success: true }
+}
+
+/** What this device and the cloud both had after the last successful sync */
+export interface SyncBase {
+  syncKey: string
+  updatedAt: number
+  payload: AppStorageData
+}
+
+const SYNC_BASE_KEY = 'schengen_sync_base_v1'
+const MAX_ATTEMPTS = 4
+
+export const syncBaseStore = {
+  load: async (): Promise<SyncBase | null> => (await get<SyncBase>(SYNC_BASE_KEY)) ?? null,
+  save: (base: SyncBase): Promise<void> => set(SYNC_BASE_KEY, base),
+  clear: (): Promise<void> => del(SYNC_BASE_KEY),
+}
+
+/**
+ * Brings this device and the cloud to the same state and returns it. The cloud is always read first:
+ * opening the app on a device with old data must never overwrite newer data. Returns the same `local`
+ * object when nothing has to change here.
+ */
+export async function synchronize(
+  syncKey: string,
+  local: AppStorageData,
+  options: { mustExist?: boolean; store?: Pick<typeof syncBaseStore, 'load' | 'save'> } = {}
+): Promise<{ data: AppStorageData; updatedAt: number }> {
+  const store = options.store ?? syncBaseStore
+  const saved = await store.load()
+  const base = saved?.syncKey === syncKey ? saved : null
+
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    let remote: { payload: AppStorageData; updatedAt: number } | null = null
+    try {
+      remote = await fetchRemoteVault(syncKey)
+    } catch (err) {
+      if (options.mustExist || !(err instanceof VaultNotFoundError)) throw err
+    }
+    if (remote && !(Array.isArray(remote.payload?.profiles) && remote.payload.profiles.length > 0)) {
+      throw new Error('Cloud data is damaged, nothing was changed')
+    }
+
+    let merged = local
+    if (remote) {
+      if (!base && isPristine(local)) merged = remote.payload
+      else if (base?.updatedAt !== remote.updatedAt) merged = mergeData(base?.payload ?? null, local, remote.payload)
+    }
+    const data = sameData(merged, local) ? local : merged
+
+    if (remote && sameData(data, remote.payload)) {
+      await store.save({ syncKey, updatedAt: remote.updatedAt, payload: data })
+      return { data, updatedAt: remote.updatedAt }
+    }
+    // Always later than the cloud version, even if the clock of this device is behind
+    const updatedAt = Math.max(Date.now(), (remote?.updatedAt ?? 0) + 1)
+    const result = await pushLocalVault(syncKey, data, updatedAt, remote?.updatedAt ?? null)
+    if (result.success) {
+      await store.save({ syncKey, updatedAt, payload: data })
+      return { data, updatedAt }
+    }
+    // Another device was faster: read its version and merge again
+  }
+  throw new Error('Could not sync, please try again')
 }
 
 /**

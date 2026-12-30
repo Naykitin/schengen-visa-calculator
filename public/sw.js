@@ -1,7 +1,7 @@
 // Service Worker for Schengen Visa Calculator (90/180)
 // Provides 100% offline reliability with stale-while-revalidate caching
 
-const CACHE_NAME = 'schengen-pwa-v2'
+const CACHE_NAME = 'schengen-pwa-v3'
 
 const PRECACHE_ASSETS = [
   '/',
@@ -47,6 +47,9 @@ self.addEventListener('fetch', (event) => {
 
   // Handle cross-origin or non-http requests normally
   if (!url.protocol.startsWith('http')) return
+
+  // Sync must always see the current cloud data, never a cached answer
+  if (url.pathname.startsWith('/api/')) return
 
   // Navigation requests: Network first with offline fallback to index.html
   if (event.request.mode === 'navigate') {

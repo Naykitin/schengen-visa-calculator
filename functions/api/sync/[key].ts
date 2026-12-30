@@ -16,6 +16,7 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
+  'Cache-Control': 'no-store',
 }
 
 // OPTIONS: CORS preflight
@@ -125,7 +126,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       })
     }
 
-    const { payload, updatedAt } = JSON.parse(bodyText)
+    const { payload, updatedAt, baseUpdatedAt } = JSON.parse(bodyText)
     if (!payload || typeof updatedAt !== 'number') {
       return new Response(
         JSON.stringify({ error: 'Invalid payload or missing updatedAt timestamp' }),
@@ -133,7 +134,28 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       )
     }
 
-    // Check existing vault for Last-Write-Wins conflict resolution
+    // Current clients say which version they changed. Write only if it is still the stored one
+    if (baseUpdatedAt === null || typeof baseUpdatedAt === 'number') {
+      const json = JSON.stringify(payload)
+      const statement =
+        baseUpdatedAt === null
+          ? env.DB.prepare(
+              'INSERT INTO vaults (sync_key, payload, updated_at) VALUES (?, ?, ?) ON CONFLICT(sync_key) DO NOTHING'
+            ).bind(key, json, updatedAt)
+          : env.DB.prepare('UPDATE vaults SET payload = ?, updated_at = ? WHERE sync_key = ? AND updated_at = ?').bind(
+              json,
+              updatedAt,
+              key,
+              baseUpdatedAt
+            )
+      const written = (await statement.run()).meta.changes > 0
+      return new Response(JSON.stringify(written ? { success: true, updatedAt } : { error: 'Version changed', conflict: true }), {
+        status: written ? 200 : 409,
+        headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
+      })
+    }
+
+    // Older clients: check existing vault for Last-Write-Wins conflict resolution
     const existing = await env.DB.prepare(
       'SELECT payload, updated_at FROM vaults WHERE sync_key = ?'
     )

@@ -34,12 +34,13 @@ import { useNetworkStatus } from './lib/useNetworkStatus'
 import { useServiceWorker } from './lib/useServiceWorker'
 import {
   extractSyncKeyFromUrl,
-  fetchRemoteVault,
   generateSyncKey,
   loadSyncPreferences,
-  pushLocalVault,
   saveSyncPreferences,
+  syncBaseStore,
+  synchronize,
 } from './lib/sync'
+import { mergeData } from './lib/syncMerge'
 import { subDays } from 'date-fns'
 
 // Lazy-loaded modal components for maximum initial load performance (Core Web Vitals)
@@ -100,6 +101,10 @@ export function App() {
   const [isSyncing, setIsSyncing] = useState<boolean>(false)
   const [syncError, setSyncError] = useState<string | null>(null)
   const autoSyncTimeoutRef = useRef<any>(null)
+  const appDataRef = useRef(appData)
+  appDataRef.current = appData
+  const syncRunRef = useRef({ active: false, again: false })
+  const lastSyncRunRef = useRef(0)
 
   // Active view date and state
   const [referenceDate, setReferenceDate] = useState(() => toDateString(new Date()))
@@ -142,6 +147,7 @@ export function App() {
       const storedData = await loadAppStorage(t.myPassport)
       const prefs = loadSyncPreferences()
       
+      appDataRef.current = storedData
       setAppData(storedData)
       setSyncKey(prefs.syncKey)
       setAutoSync(prefs.autoSync)
@@ -154,8 +160,8 @@ export function App() {
       if (urlSyncKey) {
         handleConnectSyncKey(urlSyncKey)
       } else if (prefs.syncKey && prefs.autoSync && navigator.onLine) {
-        // Initial background pull from Cloudflare D1
-        syncWithCloud(prefs.syncKey, storedData)
+        // Read the cloud first, then send what has changed here
+        syncWithCloud(prefs.syncKey)
       }
     }
     init()
@@ -170,45 +176,64 @@ export function App() {
       if (syncKey && autoSync && isOnline) {
         if (autoSyncTimeoutRef.current) clearTimeout(autoSyncTimeoutRef.current)
         autoSyncTimeoutRef.current = setTimeout(() => {
-          syncWithCloud(syncKey, appData)
+          syncWithCloud(syncKey)
         }, 1500)
       }
     }
   }, [appData, isLoaded, syncKey, autoSync, isOnline])
 
-  // Core Cloudflare Sync handler
+  // Core Cloudflare Sync handler. One run at a time; a request made during a run repeats it afterwards
   const syncWithCloud = useCallback(
-    async (key: string, currentData: AppStorageData) => {
+    async (key: string, mustExist = false): Promise<boolean> => {
+      if (syncRunRef.current.active) {
+        syncRunRef.current.again = true
+        return false
+      }
+      syncRunRef.current = { active: true, again: false }
       setIsSyncing(true)
       setSyncError(null)
+      let succeeded = false
 
       try {
-        const pushResult = await pushLocalVault(key, currentData)
-
-        if (pushResult.conflict && pushResult.remoteData) {
-          // Conflict: Remote database was newer, update local state
-          setAppData(pushResult.remoteData)
-          setLastSyncTime(pushResult.remoteUpdatedAt || Date.now())
-          saveSyncPreferences(key, autoSync, pushResult.remoteUpdatedAt || Date.now())
-        } else {
-          const now = Date.now()
-          setLastSyncTime(now)
-          saveSyncPreferences(key, autoSync, now)
+        const sent = appDataRef.current
+        const { data, updatedAt } = await synchronize(key, sent, { mustExist })
+        // Keep whatever was edited while the request was running
+        const next = appDataRef.current === sent ? data : mergeData(sent, appDataRef.current, data)
+        if (next !== appDataRef.current) {
+          appDataRef.current = next
+          setAppData(next)
         }
+        setLastSyncTime(updatedAt)
+        succeeded = true
       } catch (err: any) {
         console.warn('Sync error:', err)
         setSyncError(err.message || 'Sync failed')
       } finally {
+        const { again } = syncRunRef.current
+        syncRunRef.current = { active: false, again: false }
+        lastSyncRunRef.current = Date.now()
         setIsSyncing(false)
+        if (again && succeeded) syncWithCloud(key)
       }
+      return succeeded
     },
-    [autoSync]
+    []
   )
+
+  // Pick up changes from other devices when coming back to the app
+  useEffect(() => {
+    if (!isLoaded || !syncKey || !autoSync || !isOnline) return
+    const handleVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastSyncRunRef.current > 15000) syncWithCloud(syncKey)
+    }
+    document.addEventListener('visibilitychange', handleVisible)
+    return () => document.removeEventListener('visibilitychange', handleVisible)
+  }, [isLoaded, syncKey, autoSync, isOnline, syncWithCloud])
 
   const handleManualSync = () => {
     if (!syncKey) return
     triggerHaptic('light')
-    syncWithCloud(syncKey, appData)
+    syncWithCloud(syncKey)
   }
 
   const handleEnableNewSyncKey = async () => {
@@ -216,26 +241,16 @@ export function App() {
     setSyncKey(newKey)
     saveSyncPreferences(newKey, true, Date.now())
     triggerHaptic('medium')
-    syncWithCloud(newKey, appData)
+    syncWithCloud(newKey)
   }
 
   const handleConnectSyncKey = async (key: string) => {
-    setIsSyncing(true)
-    setSyncError(null)
     triggerHaptic('medium')
-
-    try {
-      const remoteData = await fetchRemoteVault(key)
-      if (remoteData && remoteData.payload) {
-        setAppData(remoteData.payload)
-        setSyncKey(key)
-        setLastSyncTime(remoteData.updatedAt)
-        saveSyncPreferences(key, true, remoteData.updatedAt)
-      }
-    } catch (err: any) {
-      setSyncError(err.message || 'Failed to connect sync key')
-    } finally {
-      setIsSyncing(false)
+    // Trips already on this device are added to the cloud ones, not replaced
+    if (await syncWithCloud(key, true)) {
+      setSyncKey(key)
+      setAutoSync(true)
+      saveSyncPreferences(key, true, Date.now())
     }
   }
 
@@ -251,6 +266,7 @@ export function App() {
     setSyncKey(null)
     setLastSyncTime(null)
     saveSyncPreferences(null, false, null)
+    syncBaseStore.clear().catch(() => {})
     triggerHaptic('warning')
   }
 
