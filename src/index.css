@@ -88,7 +88,8 @@
 }
 .home-map {
   grid-area: map;
-  height: min(54dvh, 440px);
+  /* svh, not dvh: dvh changes while Safari hides its toolbar on scroll */
+  height: min(54svh, 440px);
 }
 .home-status,
 .home-panel {
@@ -118,7 +119,7 @@
   .home-map {
     position: sticky;
     top: 6rem;
-    height: min(calc(100dvh - 8rem), 760px);
+    height: min(calc(100svh - 8rem), 760px);
     margin-inline: -2.75rem; /* the ring may pass behind the side cards */
   }
 }

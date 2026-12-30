@@ -118,7 +118,8 @@ export function App() {
   useEffect(() => {
     let last = window.scrollY
     const handleScroll = () => {
-      const y = window.scrollY
+      // Ignore the rubber-band bounce past the edges on iOS
+      const y = Math.max(0, Math.min(window.scrollY, document.documentElement.scrollHeight - window.innerHeight))
       if (Math.abs(y - last) < 12) return
       setIsAddHidden(y > last && y > 40)
       last = y

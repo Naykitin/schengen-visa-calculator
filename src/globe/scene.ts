@@ -338,7 +338,11 @@ export function createGlobe(
   const fit = () => {
     width = Math.max(1, canvas.clientWidth)
     height = Math.max(1, canvas.clientHeight)
-    renderer.setSize(width, height, false)
+    // Setting the size clears the canvas even when nothing has changed
+    const ratio = renderer.getPixelRatio()
+    if (canvas.width !== Math.floor(width * ratio) || canvas.height !== Math.floor(height * ratio)) {
+      renderer.setSize(width, height, false)
+    }
     camera.aspect = width / height
     // Centre the globe in the free area between the controls
     camera.setViewOffset(width, height, 0, (BOTTOM_HEIGHT - TOP_HEIGHT) / 2, width, height)
@@ -347,6 +351,10 @@ export function createGlobe(
     const [h, w] = ringDays ? [1.14, 1.3] : [1.08, 1.1]
     base = 1 + Math.max(h / (half * free), w / (half * camera.aspect))
     camera.updateProjectionMatrix()
+    // Redraw before the browser paints, otherwise the cleared canvas flashes
+    camera.position.set(0, 0, 1 + (base - 1) / zoom)
+    camera.updateMatrixWorld()
+    renderer.render(scene, camera)
     wake()
   }
 
