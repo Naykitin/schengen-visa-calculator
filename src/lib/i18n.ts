@@ -271,7 +271,7 @@ export interface TranslationDictionary {
 
 export const translations: Record<Language, TranslationDictionary> = {
   en: {
-    appTitle: 'NayKit',
+    appTitle: 'Naymad',
     appSubtitle: 'Schengen & EU Residence Suite',
     backupAndExport: 'Backup & Data',
     aboutRule: 'About 90/180 Rule & Residence',
@@ -505,7 +505,7 @@ export const translations: Record<Language, TranslationDictionary> = {
   },
 
   de: {
-    appTitle: 'NayKit',
+    appTitle: 'Naymad',
     appSubtitle: 'Schengen- & Residenz-Suite',
     backupAndExport: 'Sicherung & Daten',
     aboutRule: 'Über die 90/180-Regel & Residenz',
@@ -740,7 +740,7 @@ export const translations: Record<Language, TranslationDictionary> = {
   },
 
   fr: {
-    appTitle: 'NayKit',
+    appTitle: 'Naymad',
     appSubtitle: 'Suite Schengen & Résidence UE',
     backupAndExport: 'Sauvegarde & Données',
     aboutRule: 'Règle 90/180 & Résidence',
@@ -975,7 +975,7 @@ export const translations: Record<Language, TranslationDictionary> = {
   },
 
   pl: {
-    appTitle: 'NayKit',
+    appTitle: 'Naymad',
     appSubtitle: 'Pakiet Schengen i rezydentury UE',
     backupAndExport: 'Kopia zapasowa i dane',
     aboutRule: 'O zasadzie 90/180 i rezydenturze',
@@ -1210,7 +1210,7 @@ export const translations: Record<Language, TranslationDictionary> = {
   },
 
   uk: {
-    appTitle: 'NayKit',
+    appTitle: 'Naymad',
     appSubtitle: 'Шенген та облік резидентства ЄС',
     backupAndExport: 'Резервне копіювання та дані',
     aboutRule: 'Про правило 90/180 та резидентство',

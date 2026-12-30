@@ -1,4 +1,4 @@
-# NayKit — Schengen & EU Residence Suite 🇪🇺✈️
+# Naymad — Schengen & EU Residence Suite 🇪🇺✈️
 
 An open-source, privacy-first web application and PWA by [@Naykitin](https://github.com/Naykitin) for tracking, calculating, and planning Schengen area stays (90/180 rule) and Pan-European EU tax residency (183-day rule & Directive 2003/109/EC permanent residence).
 

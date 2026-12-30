@@ -1,7 +1,7 @@
 // Service Worker for Schengen Visa Calculator (90/180)
 // Provides 100% offline reliability with stale-while-revalidate caching
 
-const CACHE_NAME = 'schengen-pwa-v1'
+const CACHE_NAME = 'schengen-pwa-v2'
 
 const PRECACHE_ASSETS = [
   '/',

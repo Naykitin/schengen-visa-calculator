@@ -3,6 +3,7 @@ import { Cloud, Download, Globe, HelpCircle, Plus, RefreshCw, User, WifiOff } fr
 import type { Language, TranslationDictionary } from '../lib/i18n'
 import { SUPPORTED_LANGUAGES } from '../lib/i18n'
 import type { Profile } from '../lib/storage'
+import { LogoMark } from './LogoMark'
 import { PROFILE_COLORS, EU_COUNTRIES } from '../lib/storage'
 
 interface HeaderProps {
@@ -47,8 +48,8 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="max-w-6xl mx-auto flex items-center justify-between gap-1.5 sm:gap-2 min-w-0 w-full">
         {/* Left: Logo & Title & Profile Switcher */}
         <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-tr from-blue-700 to-indigo-500 flex items-center justify-center shadow-lg shadow-blue-500/20 border border-blue-400/30 shrink-0">
-            <span className="text-amber-300 font-black text-xs sm:text-sm tracking-tighter">NK</span>
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-[#08262a] flex items-center justify-center border border-[#1d4448] shrink-0">
+            <LogoMark className="w-8 h-8 sm:w-9 sm:h-9" />
           </div>
 
           <div className="hidden sm:block">
