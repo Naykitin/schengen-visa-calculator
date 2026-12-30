@@ -1,7 +1,7 @@
 import { get, set } from 'idb-keyval'
 import type { Trip } from './schengen'
 import { sanitizePlaces } from './countries'
-import { isValidDateString, safeJsonParse, sanitizeString } from './sanitize'
+import { decodeEntities, isValidDateString, safeJsonParse, sanitizeString } from './sanitize'
 
 export type ProfileMode = 'schengen' | 'eu_resident'
 
@@ -92,6 +92,18 @@ export async function requestPersistentStorage(): Promise<boolean> {
   }
 }
 
+/** Repairs names, titles and notes saved with HTML entities by older versions */
+function restoreProfileText(profile: Profile): Profile {
+  const restore = (text?: string) => (typeof text === 'string' ? decodeEntities(text) : text)
+  return {
+    ...profile,
+    name: decodeEntities(String(profile.name ?? '')),
+    trips: Array.isArray(profile.trips)
+      ? profile.trips.map((trip) => ({ ...trip, title: restore(trip.title), notes: restore(trip.notes) }))
+      : [],
+  }
+}
+
 /**
  * Load app storage data with multi-profile and legacy migration
  */
@@ -101,7 +113,7 @@ export async function loadAppStorage(defaultName: string = 'My Passport'): Promi
     const data = await get<AppStorageData>(STORAGE_PROFILES_KEY)
     if (data && Array.isArray(data.profiles) && data.profiles.length > 0) {
       const sanitizedProfiles: Profile[] = data.profiles.map(p => ({
-        ...p,
+        ...restoreProfileText(p),
         mode: (p.mode === 'eu_resident' ? 'eu_resident' : 'schengen') as ProfileMode,
         country: p.country || 'ES',
         taxTargetDays: p.taxTargetDays || 183,
@@ -116,7 +128,7 @@ export async function loadAppStorage(defaultName: string = 'My Passport'): Promi
       const parsed = safeJsonParse(localV2)
       if (parsed && Array.isArray(parsed.profiles) && parsed.profiles.length > 0) {
         const sanitizedProfiles: Profile[] = parsed.profiles.map((p: any) => ({
-          ...p,
+          ...restoreProfileText(p),
           mode: (p.mode === 'eu_resident' ? 'eu_resident' : 'schengen') as ProfileMode,
           country: p.country || 'ES',
           taxTargetDays: p.taxTargetDays || 183,
