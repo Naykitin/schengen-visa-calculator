@@ -21,7 +21,9 @@ export interface MapData {
   cities: CityData
 }
 
-export type CountryKind = 'visited' | 'planned' | 'home'
+export type CountryKind = 'visited' | 'planned' | 'home' | 'current'
+/** 'trips' shows only what is in trips; 'visited' shows every country ever visited */
+export type MapView = 'trips' | 'visited'
 
 export interface Stop {
   label: string
@@ -149,15 +151,20 @@ export function buildStops(
 }
 
 export function buildKinds(
+  view: MapView,
   trips: Trip[],
   marks: TripPlace[] | undefined,
   today: string,
   homeCountry?: string
 ): Record<string, CountryKind> {
   const kinds: Record<string, CountryKind> = {}
-  for (const trip of trips) trip.places?.forEach((p) => (kinds[p.country] = 'planned'))
-  for (const country of buildVisited(trips, marks, today)) kinds[country.code] = 'visited'
+  if (view === 'trips') trips.forEach((trip) => trip.places?.forEach((p) => (kinds[p.country] = 'planned')))
+  for (const country of buildVisited(trips, view === 'visited' ? marks : undefined, today)) kinds[country.code] = 'visited'
   if (homeCountry) kinds[homeCountry] = 'home'
+  if (view === 'trips') {
+    const now = trips.find((trip) => trip.ongoing && trip.entryDate <= today)?.places?.at(-1)
+    if (now) kinds[now.country] = 'current'
+  }
   return kinds
 }
 

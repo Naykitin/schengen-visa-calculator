@@ -15,6 +15,7 @@ import { CalendarView } from './components/CalendarView'
 import { VisitedView } from './components/VisitedView'
 import type { Trip } from './lib/schengen'
 import type { TripPlace } from './lib/countries'
+import type { MapView } from './globe/data'
 import type { Language } from './lib/i18n'
 import { translations } from './lib/i18n'
 import {
@@ -105,6 +106,12 @@ export function App() {
   const [activeTab, setActiveTab] = useState<'trips' | 'planner' | 'calendar' | 'visited'>('trips')
 
   const [isRingVisible, setIsRingVisible] = useState(false)
+  const [mapView, setMapView] = useState<MapView>('trips')
+
+  // The map follows the open tab; planner and calendar leave it as is
+  useEffect(() => {
+    if (activeTab === 'trips' || activeTab === 'visited') setMapView(activeTab)
+  }, [activeTab])
 
   // The floating "+" steps aside while scrolling down, so that it does not cover the content
   const [isAddHidden, setIsAddHidden] = useState(false)
@@ -526,6 +533,8 @@ export function App() {
           {isLoaded && (
             <Suspense fallback={null}>
               <TravelMap
+                view={mapView}
+                onChangeView={setMapView}
                 profileId={activeProfile.id}
                 trips={currentTrips}
                 marks={activeProfile.visited}
@@ -541,7 +550,7 @@ export function App() {
           )}
         </div>
 
-        <div className="home-status space-y-3">
+        <div className="home-status flex flex-col gap-3">
           <StatusCard
             summary={summary}
             referenceDate={referenceDate}
@@ -561,7 +570,7 @@ export function App() {
             onEndOngoingTrip={handleEndOngoingTrip}
             onEditTrip={handleEditTrip}
           />
-          {isRingVisible && <p className="text-xs text-slate-400 leading-relaxed px-2">{t.mapRingHint}</p>}
+          {isRingVisible && <p className="order-first xl:order-none text-xs text-slate-400 leading-relaxed px-2">{t.mapRingHint}</p>}
         </div>
 
         <div className="home-panel space-y-4">

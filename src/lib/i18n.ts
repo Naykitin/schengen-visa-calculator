@@ -184,6 +184,9 @@ export interface TranslationDictionary {
   mapDetectTitle: string
   mapDetectApply: string
   mapDetectLater: string
+  mapViewLabel: string
+  mapNow: string
+  mapRingLegend: string
   tabVisited: string
   visitedCountriesLabel: string
   visitedWorldLabel: string
@@ -454,6 +457,9 @@ export const translations: Record<Language, TranslationDictionary> = {
     mapDetectTitle: 'Places found in titles',
     mapDetectApply: 'Add to trips',
     mapDetectLater: 'Not now',
+    mapViewLabel: 'What to show on the map',
+    mapNow: 'Here now',
+    mapRingLegend: 'Days in Schengen',
     tabVisited: 'Been there',
     visitedCountriesLabel: 'countries',
     visitedWorldLabel: 'of the world',
@@ -723,6 +729,9 @@ export const translations: Record<Language, TranslationDictionary> = {
     mapDetectTitle: 'In Titeln gefundene Orte',
     mapDetectApply: 'Zu Reisen hinzufügen',
     mapDetectLater: 'Nicht jetzt',
+    mapViewLabel: 'Auf der Karte anzeigen',
+    mapNow: 'Jetzt hier',
+    mapRingLegend: 'Tage in Schengen',
     tabVisited: 'Besucht',
     visitedCountriesLabel: 'Länder',
     visitedWorldLabel: 'der Welt',
@@ -992,6 +1001,9 @@ export const translations: Record<Language, TranslationDictionary> = {
     mapDetectTitle: 'Lieux trouvés dans les titres',
     mapDetectApply: 'Ajouter aux séjours',
     mapDetectLater: 'Plus tard',
+    mapViewLabel: 'Afficher sur la carte',
+    mapNow: 'Ici maintenant',
+    mapRingLegend: 'Jours dans Schengen',
     tabVisited: 'Visités',
     visitedCountriesLabel: 'pays',
     visitedWorldLabel: 'du monde',
@@ -1261,6 +1273,9 @@ export const translations: Record<Language, TranslationDictionary> = {
     mapDetectTitle: 'Miejsca znalezione w tytułach',
     mapDetectApply: 'Dodaj do podróży',
     mapDetectLater: 'Nie teraz',
+    mapViewLabel: 'Co pokazać na mapie',
+    mapNow: 'Teraz tutaj',
+    mapRingLegend: 'Dni w Schengen',
     tabVisited: 'Odwiedzone',
     visitedCountriesLabel: 'krajów',
     visitedWorldLabel: 'świata',
@@ -1530,6 +1545,9 @@ export const translations: Record<Language, TranslationDictionary> = {
     mapDetectTitle: 'Місця, знайдені в назвах',
     mapDetectApply: 'Додати до поїздок',
     mapDetectLater: 'Не зараз',
+    mapViewLabel: 'Що показувати на карті',
+    mapNow: 'Зараз тут',
+    mapRingLegend: 'Дні в Шенгені',
     tabVisited: 'Відвідане',
     visitedCountriesLabel: 'країн',
     visitedWorldLabel: 'світу',

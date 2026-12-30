@@ -173,7 +173,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({
         {/* Live Active Trip Abroad Banner or Quick Departure Launcher */}
         {ongoingTrip ? (
           <div className="mb-4 p-4 rounded-2xl bg-gradient-to-r from-emerald-950/70 via-slate-900 to-emerald-950/40 border border-emerald-500/40 shadow-lg shadow-emerald-500/10">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center xl:flex-col xl:items-stretch justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <span className="flex h-2.5 w-2.5 relative">
@@ -201,7 +201,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({
                 <button
                   type="button"
                   onClick={() => onEndOngoingTrip?.(ongoingTrip.id)}
-                  className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-lg shadow-emerald-600/30 active:scale-95 transition-all"
+                  className="flex-1 sm:flex-none xl:flex-1 flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-lg shadow-emerald-600/30 active:scale-95 transition-all"
                 >
                   {t.returnedTodayBtn}
                 </button>
@@ -447,7 +447,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({
       {/* Live Active Schengen Stay Banner or Quick Entry Launcher */}
       {ongoingTrip ? (
         <div className="mb-4 p-4 rounded-2xl bg-gradient-to-r from-blue-950/70 via-slate-900 to-indigo-950/40 border border-blue-500/40 shadow-lg shadow-blue-500/10">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center xl:flex-col xl:items-stretch justify-between gap-3">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <span className="flex h-2.5 w-2.5 relative">
@@ -475,7 +475,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({
               <button
                 type="button"
                 onClick={() => onEndOngoingTrip?.(ongoingTrip.id)}
-                className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-lg shadow-blue-600/30 active:scale-95 transition-all"
+                className="flex-1 sm:flex-none xl:flex-1 flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-lg shadow-blue-600/30 active:scale-95 transition-all"
               >
                 {t.departedSchengenTodayBtn}
               </button>

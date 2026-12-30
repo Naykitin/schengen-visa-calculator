@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { CountryKind, Stop, WorldData } from './data'
 import { RING_DAYS } from './data'
+import { listenPinch } from './pinch'
 
 export interface GlobeCallbacks {
   onSelect: (code: string | null) => void
@@ -36,8 +37,10 @@ const SKY = 0x8fd8f5
 const MIN_ZOOM = 0.9
 const MAX_ZOOM = 3.2
 const FOV = 32
-const CONTROLS_HEIGHT = 64 // the control bar lies over the bottom of the canvas
-const KIND_ID: Record<CountryKind, number> = { visited: 1, planned: 2, home: 3 }
+// The view switch with the legend and the control bar lie over the canvas
+const TOP_HEIGHT = 76
+const BOTTOM_HEIGHT = 64
+const KIND_ID: Record<CountryKind, number> = { visited: 1, planned: 2, home: 3, current: 4 }
 
 const onSphere = (lat: number, lon: number, r = 1) =>
   new Vector3(
@@ -73,7 +76,7 @@ void main(){n=normalize(normalMatrix*normal);vec4 q=modelViewMatrix*vec4(positio
 
 /** Country state texture: x = kind now, y = kind before, z = time of the change */
 const KIND_GLSL = `uniform sampler2D s;uniform float t;
-vec3 col(float k){return k<.5?vec3(.2,.43,.44):k<1.5?vec3(1.,.36,.24):k<2.5?vec3(.56,.85,.96):vec3(.93,.96,.94);}`
+vec3 col(float k){return k<.5?vec3(.2,.43,.44):k<1.5?vec3(1.,.36,.24):k<2.5?vec3(.56,.85,.96):k<3.5?vec3(.93,.96,.94):vec3(.36,.87,.55);}`
 
 export function createGlobe(
   canvas: HTMLCanvasElement,
@@ -321,6 +324,7 @@ export function createGlobe(
   let lastFrame = 0
   let onScreen = true
   let disposed = false
+  let pinching = false
   let drag: { x: number; y: number; moved: number } | null = null
 
   function wake(seconds = 1.5) {
@@ -336,10 +340,10 @@ export function createGlobe(
     height = Math.max(1, canvas.clientHeight)
     renderer.setSize(width, height, false)
     camera.aspect = width / height
-    // Centre the globe in the free area above the controls
-    camera.setViewOffset(width, height, 0, CONTROLS_HEIGHT / 2, width, height)
+    // Centre the globe in the free area between the controls
+    camera.setViewOffset(width, height, 0, (BOTTOM_HEIGHT - TOP_HEIGHT) / 2, width, height)
     const half = Math.tan((FOV / 2) * RAD)
-    const free = Math.max(0.5, 1 - CONTROLS_HEIGHT / height)
+    const free = Math.max(0.5, 1 - (TOP_HEIGHT + BOTTOM_HEIGHT) / height)
     const [h, w] = ringDays ? [1.14, 1.3] : [1.08, 1.1]
     base = 1 + Math.max(h / (half * free), w / (half * camera.aspect))
     camera.updateProjectionMatrix()
@@ -504,6 +508,7 @@ export function createGlobe(
     wake()
   })
   listen('pointermove', (e) => {
+    if (pinching) return
     if (drag) {
       const dx = e.clientX - drag.x
       const dy = e.clientY - drag.y
@@ -528,13 +533,33 @@ export function createGlobe(
     callbacks.onHover(countryAt(e), e.clientX - box.left, e.clientY - box.top)
   })
   listen('pointerup', (e) => {
-    if (drag && drag.moved <= 5) callbacks.onSelect(countryAt(e))
+    if (!pinching && drag && drag.moved <= 5) callbacks.onSelect(countryAt(e))
     drag = null
     wake()
   })
   listen('pointercancel', () => {
     drag = null
   })
+  const stopPinch = listenPinch(
+    canvas,
+    ({ scale, dx, dy }) => {
+      zoom = targetZoom = clamp(zoom * scale, MIN_ZOOM, MAX_ZOOM)
+      const k = (0.2 / zoom) * (700 / height)
+      lon -= dx * k
+      lat = clamp(lat + dy * k, -70, 80)
+      targetLon = lon
+      targetLat = lat
+      hold = 5
+      wake()
+    },
+    (active) => {
+      pinching = active
+      drag = null
+      spin = 0
+      // Lifting the second finger must not count as a tap or start a rotation
+      if (!active) hold = 5
+    }
+  )
   listen('pointerleave', () => callbacks.onHover(null, 0, 0))
   canvas.addEventListener(
     'webglcontextlost',
@@ -663,6 +688,7 @@ export function createGlobe(
       disposed = true
       cancelAnimationFrame(frameId)
       controller.abort()
+      stopPinch()
       resizeObserver.disconnect()
       visibilityObserver.disconnect()
       pins.forEach((pin) => pin.label.remove())

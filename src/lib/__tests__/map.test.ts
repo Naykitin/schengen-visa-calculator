@@ -48,12 +48,21 @@ describe('Travel map data', () => {
       ['Lisbon', true],
     ])
     expect(buildStops(trips.slice(1), data, TODAY, 'en', 'ES').map((s) => s.label)).toEqual(['Spain', 'Rome', 'France', 'Spain'])
-    expect(buildKinds(trips, [{ country: 'GE' }], TODAY, 'ES')).toEqual({
+    trips.push(trip({ entryDate: '2026-05-25', ongoing: true, places: [{ country: 'BE' }, { country: 'DE' }] }))
+    expect(buildKinds('trips', trips, [{ country: 'GE' }], TODAY, 'ES')).toEqual({
       PT: 'planned',
       IT: 'visited',
       FR: 'visited',
-      GE: 'visited',
+      BE: 'visited',
+      DE: 'current',
       ES: 'home',
+    })
+    expect(buildKinds('visited', trips, [{ country: 'GE' }], TODAY)).toEqual({
+      IT: 'visited',
+      FR: 'visited',
+      BE: 'visited',
+      DE: 'visited',
+      GE: 'visited',
     })
   })
 

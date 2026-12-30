@@ -5,9 +5,9 @@ import { SCHENGEN_CODES, countryName, formatPlaces, isCountryCode } from '../lib
 import type { Language, TranslationDictionary } from '../lib/i18n'
 import type { Trip } from '../lib/schengen'
 import { toDateString } from '../lib/schengen'
-import { addVisitedMark, buildVisited, removeVisitedCountry } from '../lib/visited'
+import { addVisitedMark, buildVisited, removeVisitedCountry, visitedStats } from '../lib/visited'
 import { triggerHaptic } from '../lib/haptics'
-import type { MapData } from '../globe/data'
+import type { CountryKind, MapData, MapView } from '../globe/data'
 import { buildKinds, buildRing, buildStops, detectPlaces, loadMapData } from '../globe/data'
 import type { GlobeHandle } from '../globe/scene'
 import { FlatMap } from '../globe/FlatMap'
@@ -22,7 +22,16 @@ function initialMode(): MapMode {
   return (device.deviceMemory ?? 8) <= 2 || device.connection?.saveData ? '2d' : '3d'
 }
 
+const LEGEND_COLOR: Record<CountryKind, string> = {
+  current: 'bg-[#5cdf8c]',
+  visited: 'bg-[#ff5b3d]',
+  planned: 'bg-[#8fd8f5]',
+  home: 'bg-[#eef6f1]',
+}
+
 interface TravelMapProps {
+  view: MapView
+  onChangeView: (view: MapView) => void
   profileId: string
   trips: Trip[]
   marks: TripPlace[] | undefined
@@ -36,6 +45,8 @@ interface TravelMapProps {
 }
 
 export const TravelMap: React.FC<TravelMapProps> = ({
+  view,
+  onChangeView,
   profileId,
   trips,
   marks,
@@ -117,15 +128,18 @@ export const TravelMap: React.FC<TravelMapProps> = ({
     }
   }, [data, mode])
 
-  const kinds = useMemo(() => buildKinds(trips, marks, today, homeCountry), [trips, marks, today, homeCountry])
+  const tripKinds = useMemo(() => buildKinds('trips', trips, marks, today, homeCountry), [trips, marks, today, homeCountry])
+  const visitedKinds = useMemo(() => buildKinds('visited', trips, marks, today, homeCountry), [trips, marks, today, homeCountry])
+  const kinds = view === 'trips' ? tripKinds : visitedKinds
   const stops = useMemo(
-    () => (data ? buildStops(trips, data, today, lang, homeCountry) : []),
-    [data, trips, today, lang, homeCountry]
+    () => (data && view === 'trips' ? buildStops(trips, data, today, lang, homeCountry) : []),
+    [data, view, trips, today, lang, homeCountry]
   )
   // Compared by content, so that editing a note does not restart the flight
   const stopsKey = JSON.stringify(stops)
   const stableStops = useMemo(() => stops, [stopsKey])
-  const ring = useMemo(() => (isResident ? null : buildRing(trips, referenceDate)), [trips, referenceDate, isResident])
+  const ring = useMemo(() => (isResident || view !== 'trips' ? null : buildRing(trips, referenceDate)),
+    [trips, referenceDate, isResident, view])
 
   const hasRing = Boolean(globe && ring)
   useEffect(() => onRingVisible(hasRing), [hasRing, onRingVisible])
@@ -156,18 +170,25 @@ export const TravelMap: React.FC<TravelMapProps> = ({
     const added = visitedCodes.filter((code) => !before.codes.includes(code))
     if (added.length !== 1) return
     setStamp({ code: added[0], id: Date.now() })
+    if (!tripKinds[added[0]]) onChangeView('visited')
     focusCountry(added[0])
-  }, [visitedCodes, profileId, focusCountry])
+  }, [visitedCodes, profileId, focusCountry, tripKinds, onChangeView])
 
+  const kindLabel: Record<CountryKind, string> = {
+    current: t.mapNow,
+    visited: t.mapVisited,
+    planned: t.plannedBadge,
+    home: t.mapHome,
+  }
+  const legend = (Object.keys(LEGEND_COLOR) as CountryKind[]).filter((kind) => Object.values(kinds).includes(kind))
+  const stats = visitedStats(buildVisited(trips, marks, today))
   const status = (code: string) => {
-    if (kinds[code] === 'home') return t.mapHome
-    if (kinds[code] === 'visited') return t.mapVisited
-    if (kinds[code] === 'planned') return t.plannedBadge
-    return ''
+    const kind = tripKinds[code] ?? visitedKinds[code]
+    return kind ? kindLabel[kind] : ''
   }
   const isMarked = Boolean(selected && marks?.some((m) => m.country === selected))
   const isFromTrips = Boolean(
-    selected && kinds[selected] === 'visited' && buildVisited(trips, undefined, today).some((c) => c.code === selected)
+    selected && buildVisited(trips, undefined, today).some((c) => c.code === selected)
   )
 
   const handleToggleMark = () => {
@@ -217,7 +238,7 @@ export const TravelMap: React.FC<TravelMapProps> = ({
           ref={canvasRef}
           role="img"
           aria-label={t.mapLabel}
-          className="absolute inset-0 w-full h-full touch-pan-y cursor-grab active:cursor-grabbing"
+          className="absolute inset-0 w-full h-full rounded-3xl touch-pan-y cursor-grab active:cursor-grabbing"
         />
       )}
       {data && mode === '2d' && (
@@ -229,9 +250,50 @@ export const TravelMap: React.FC<TravelMapProps> = ({
           focus={flatView.focus}
           label={t.mapLabel}
           onSelect={(code) => setSelected(isCountryCode(code) ? code : null)}
+          onMove={(factor, focus) =>
+            setFlatView((current) => ({ zoom: Math.max(0.4, Math.min(6, current.zoom * factor)), focus }))
+          }
         />
       )}
       <div ref={labelsRef} aria-hidden="true" className="absolute inset-0 pointer-events-none" />
+
+      <div className="absolute inset-x-2 top-0 flex flex-col items-center gap-1.5 pointer-events-none">
+        <div role="group" aria-label={t.mapViewLabel} className="pointer-events-auto flex p-1 bg-slate-900/90 border border-slate-800 rounded-2xl">
+          {(['trips', 'visited'] as const).map((key) => (
+            <button
+              key={key}
+              onClick={() => {
+                triggerHaptic('light')
+                onChangeView(key)
+              }}
+              aria-pressed={view === key}
+              className={`min-h-[36px] px-4 rounded-xl text-xs font-semibold transition-all ${
+                view === key ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {key === 'trips' ? t.tabTrips : `${t.tabVisited} (${stats.total})`}
+            </button>
+          ))}
+        </div>
+        <ul className="flex flex-wrap justify-center gap-x-3 text-[11px] leading-tight text-slate-200 bg-slate-950/80 rounded-lg px-2.5 py-1 empty:hidden">
+          {legend.map((kind) => (
+            <li key={kind} className="flex items-center gap-1.5">
+              <span className={`w-2.5 h-2.5 rounded-full ${LEGEND_COLOR[kind]}`} />
+              {kindLabel[kind]}
+            </li>
+          ))}
+          {hasRing && (
+            <li className="flex items-center gap-1.5">
+              <span className="flex gap-0.5" aria-hidden="true">
+                <i className="w-0.5 h-2.5 bg-[#ff5b3d]" />
+                <i className="w-0.5 h-2.5 bg-[#ff5b3d]" />
+                <i className="w-0.5 h-2.5 bg-[#ff5b3d]" />
+              </span>
+              {t.mapRingLegend}
+            </li>
+          )}
+        </ul>
+      </div>
 
       {(failed || !data || (mode === '3d' && !globe)) && (
         <p className="absolute inset-0 flex items-center justify-center text-xs text-slate-400 pointer-events-none">
@@ -267,7 +329,7 @@ export const TravelMap: React.FC<TravelMapProps> = ({
                     .join(', ')}
                 </p>
               </div>
-              {kinds[selected] !== 'home' && !isFromTrips && (
+              {visitedKinds[selected] !== 'home' && !isFromTrips && (
                 <button
                   onClick={handleToggleMark}
                   className={`min-h-[44px] px-4 rounded-xl text-xs font-bold active:scale-95 transition-all ${
@@ -283,7 +345,7 @@ export const TravelMap: React.FC<TravelMapProps> = ({
             </div>
           )}
 
-          {detected.length > 0 && !selected && !isDetectOpen && (
+          {view === 'trips' && detected.length > 0 && !selected && !isDetectOpen && (
             <button
               onClick={() => setIsDetectOpen(true)}
               className="pointer-events-auto max-w-full min-h-[44px] flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-4 rounded-2xl shadow-xl active:scale-95 transition-all"
@@ -292,7 +354,7 @@ export const TravelMap: React.FC<TravelMapProps> = ({
               {t.mapDetectPrompt} ({detected.length})
             </button>
           )}
-          {detected.length > 0 && isDetectOpen && (
+          {view === 'trips' && detected.length > 0 && isDetectOpen && (
             <div className="pointer-events-auto w-full max-w-sm bg-slate-900 border border-slate-700 rounded-2xl p-3 shadow-xl">
               <p className="text-sm font-bold text-white mb-2">{t.mapDetectTitle}</p>
               <ul className="max-h-40 overflow-y-auto divide-y divide-slate-800 mb-3">
@@ -334,7 +396,14 @@ export const TravelMap: React.FC<TravelMapProps> = ({
                 <span className="text-xs text-slate-200 truncate px-1 min-w-0">{legText}</span>
               </>
             )}
-            {!hasRoute && detected.length === 0 && <span className="text-xs text-slate-400 px-3 leading-tight">{t.mapNoRoute}</span>}
+            {view === 'trips' && stableStops.length === 0 && detected.length === 0 && (
+              <span className="text-xs text-slate-400 px-3 leading-tight">{t.mapNoRoute}</span>
+            )}
+            {view === 'visited' && (
+              <span className="text-xs text-slate-200 px-3 leading-tight">
+                {stats.worldPercent}% {t.visitedWorldLabel}, {t.visitedSchengenLabel} {stats.schengen}/{stats.schengenTotal}
+              </span>
+            )}
             <button onClick={() => zoomBy(1 / 1.3)} aria-label={t.mapZoomOut} className={iconButton}>
               <Minus className="w-4 h-4" />
             </button>

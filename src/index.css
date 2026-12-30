@@ -88,7 +88,7 @@
 }
 .home-map {
   grid-area: map;
-  height: min(46dvh, 400px);
+  height: min(54dvh, 440px);
 }
 .home-status,
 .home-panel {
@@ -108,7 +108,7 @@
     grid-template: 'map panel' auto 'status panel' 1fr / minmax(0, 1fr) 400px;
   }
   .home-map {
-    height: 480px;
+    height: 540px;
   }
 }
 @media (min-width: 1280px) {
