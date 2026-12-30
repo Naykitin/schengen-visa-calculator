@@ -2,12 +2,14 @@ import React, { useState, useEffect } from 'react'
 import { Check, Plus, Trash2, User, Users, X } from 'lucide-react'
 import type { AppStorageData, Profile, ProfileMode } from '../lib/storage'
 import { PROFILE_COLORS, EU_COUNTRIES } from '../lib/storage'
-import type { TranslationDictionary } from '../lib/i18n'
+import type { Language, TranslationDictionary } from '../lib/i18n'
 import { triggerHaptic } from '../lib/haptics'
+import { HomeEditor } from './HomeEditor'
 
 interface ProfileModalProps {
   isOpen: boolean
   data: AppStorageData
+  lang: Language
   t: TranslationDictionary
   onClose: () => void
   onSelectProfile: (profileId: string) => void
@@ -19,6 +21,7 @@ interface ProfileModalProps {
 export const ProfileModal: React.FC<ProfileModalProps> = ({
   isOpen,
   data,
+  lang,
   t,
   onClose,
   onSelectProfile,
@@ -225,6 +228,17 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     {isResident ? t.switchToSchengenBtn : t.switchToResidentBtn}
                   </button>
                 </div>
+
+                {isActive && !isResident && (
+                  <div className="mt-3 pt-3 border-t border-slate-800/60 cursor-default" onClick={(e) => e.stopPropagation()}>
+                    <HomeEditor
+                      home={profile.home}
+                      lang={lang}
+                      t={t}
+                      onChange={(home) => onUpdateProfile(profile.id, { home })}
+                    />
+                  </div>
+                )}
               </div>
             )
           })}

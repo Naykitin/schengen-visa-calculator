@@ -40,6 +40,7 @@ interface TravelMapProps {
   isResident: boolean
   home?: TripPlace
   onSetHome: (home: TripPlace) => void
+  onEditHome: () => void
   lang: Language
   t: TranslationDictionary
   onChangeMarks: (marks: TripPlace[]) => void
@@ -57,6 +58,7 @@ export const TravelMap: React.FC<TravelMapProps> = ({
   isResident,
   home,
   onSetHome,
+  onEditHome,
   lang,
   t,
   onChangeMarks,
@@ -357,6 +359,14 @@ export const TravelMap: React.FC<TravelMapProps> = ({
                   }`}
                 >
                   {isMarked ? t.mapUnmark : t.visitedAddBtn}
+                </button>
+              )}
+              {visitedKinds[selected] === 'home' && (
+                <button
+                  onClick={onEditHome}
+                  className="min-h-[44px] px-4 rounded-xl text-xs font-bold bg-slate-800 text-slate-200 hover:bg-slate-700 active:scale-95 transition-all"
+                >
+                  {t.homeChange}
                 </button>
               )}
               <button onClick={() => setSelected(null)} aria-label={t.mapClose} className={iconButton}>

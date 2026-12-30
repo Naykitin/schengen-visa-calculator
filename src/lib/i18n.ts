@@ -194,6 +194,8 @@ export interface TranslationDictionary {
   homeSuggest: string
   homeSuggestYes: string
   homeSuggestNo: string
+  homeFrom: string
+  homeChoose: string
   tabVisited: string
   visitedCountriesLabel: string
   visitedWorldLabel: string
@@ -474,6 +476,8 @@ export const translations: Record<Language, TranslationDictionary> = {
     homeSuggest: 'You usually fly from here. Set as home?',
     homeSuggestYes: 'Yes, this is home',
     homeSuggestNo: 'No',
+    homeFrom: 'From',
+    homeChoose: 'Choose home',
     tabVisited: 'Been there',
     visitedCountriesLabel: 'countries',
     visitedWorldLabel: 'of the world',
@@ -753,6 +757,8 @@ export const translations: Record<Language, TranslationDictionary> = {
     homeSuggest: 'Sie fliegen meist von hier. Als Zuhause festlegen?',
     homeSuggestYes: 'Ja, mein Zuhause',
     homeSuggestNo: 'Nein',
+    homeFrom: 'Von',
+    homeChoose: 'Zuhause wählen',
     tabVisited: 'Besucht',
     visitedCountriesLabel: 'Länder',
     visitedWorldLabel: 'der Welt',
@@ -1032,6 +1038,8 @@ export const translations: Record<Language, TranslationDictionary> = {
     homeSuggest: 'Vous partez souvent d’ici. En faire votre domicile ?',
     homeSuggestYes: 'Oui, c’est chez moi',
     homeSuggestNo: 'Non',
+    homeFrom: 'Départ',
+    homeChoose: 'Choisir le domicile',
     tabVisited: 'Visités',
     visitedCountriesLabel: 'pays',
     visitedWorldLabel: 'du monde',
@@ -1311,6 +1319,8 @@ export const translations: Record<Language, TranslationDictionary> = {
     homeSuggest: 'Zwykle lecisz stąd. Ustawić jako dom?',
     homeSuggestYes: 'Tak, to dom',
     homeSuggestNo: 'Nie',
+    homeFrom: 'Skąd',
+    homeChoose: 'Wybierz dom',
     tabVisited: 'Odwiedzone',
     visitedCountriesLabel: 'krajów',
     visitedWorldLabel: 'świata',
@@ -1590,6 +1600,8 @@ export const translations: Record<Language, TranslationDictionary> = {
     homeSuggest: 'Ви зазвичай вилітаєте звідси. Зробити домом?',
     homeSuggestYes: 'Так, це дім',
     homeSuggestNo: 'Ні',
+    homeFrom: 'Звідки',
+    homeChoose: 'Вибрати дім',
     tabVisited: 'Відвідане',
     visitedCountriesLabel: 'країн',
     visitedWorldLabel: 'світу',

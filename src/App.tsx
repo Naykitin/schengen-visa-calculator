@@ -397,9 +397,8 @@ export function App() {
     })
   }
 
-  const handleSaveTrip = (trip: Trip, nextHome?: TripPlace | null) => {
+  const handleSaveTrip = (trip: Trip) => {
     triggerHaptic('medium')
-    if (nextHome !== undefined) handleUpdateProfile(activeProfile.id, { home: nextHome ?? undefined })
     updateCurrentProfileTrips((trips) => {
       const exists = trips.some((t) => t.id === trip.id)
       if (exists) {
@@ -561,6 +560,7 @@ export function App() {
                 referenceDate={referenceDate}
                 isResident={isResidentMode}
                 home={home}
+                onEditHome={() => setIsProfileModalOpen(true)}
                 onSetHome={(next) => handleUpdateProfile(activeProfile.id, { home: next })}
                 lang={lang}
                 t={t}
@@ -784,6 +784,8 @@ export function App() {
               setEditingTrip(null)
             }}
             onSave={handleSaveTrip}
+            onEditHome={() => setIsProfileModalOpen(true)}
+            isCovered={isProfileModalOpen}
           />
         )}
 
@@ -802,6 +804,7 @@ export function App() {
           <ProfileModal
             isOpen={isProfileModalOpen}
             data={appData}
+            lang={lang}
             t={t}
             onClose={() => setIsProfileModalOpen(false)}
             onSelectProfile={handleSelectProfile}
