@@ -1,9 +1,14 @@
 import React, { useState, useEffect, useMemo } from 'react'
-import { AlertCircle, AlertTriangle, Check, Clock, Plane, RefreshCw, X } from 'lucide-react'
+import { AlertCircle, AlertTriangle, Check, Clock, Home, MapPin, Plane, Plus, RefreshCw, X } from 'lucide-react'
 import type { Trip } from '../lib/schengen'
 import type { Language, TranslationDictionary } from '../lib/i18n'
-import { getTripDuration, simulateTrip } from '../lib/schengen'
+import { getTripDuration, simulateTrip, toDateString } from '../lib/schengen'
 import { triggerHaptic } from '../lib/haptics'
+import type { TripPlace } from '../lib/countries'
+import { MAX_TRIP_PLACES, awayPlaces, formatPlaces, sanitizePlaces } from '../lib/countries'
+import { CountrySelect } from './CountrySelect'
+
+const EMPTY_PLACE: TripPlace = { country: '', city: '' }
 
 interface TripModalProps {
   isOpen: boolean
@@ -13,8 +18,12 @@ interface TripModalProps {
   t: TranslationDictionary
   isResidentMode?: boolean
   countryName?: string
+  home?: TripPlace
   onClose: () => void
   onSave: (trip: Trip) => void
+  onEditHome: () => void
+  /** Another window is open above this one, so Escape belongs to it */
+  isCovered?: boolean
 }
 
 export const TripModal: React.FC<TripModalProps> = ({
@@ -25,20 +34,24 @@ export const TripModal: React.FC<TripModalProps> = ({
   t,
   isResidentMode = false,
   countryName = 'Spain',
+  home,
   onClose,
   onSave,
+  onEditHome,
+  isCovered = false,
 }) => {
   const [entryDate, setEntryDate] = useState('')
   const [exitDate, setExitDate] = useState('')
   const [title, setTitle] = useState('')
   const [notes, setNotes] = useState('')
+  const [places, setPlaces] = useState<TripPlace[]>([EMPTY_PLACE])
   const [isPlanned, setIsPlanned] = useState(false)
   const [isOngoing, setIsOngoing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [isSavedSuccess, setIsSavedSuccess] = useState(false)
 
-  const todayStr = useMemo(() => new Date().toISOString().slice(0, 10), [])
+  const todayStr = useMemo(() => toDateString(new Date()), [])
 
   useEffect(() => {
     if (initialTrip) {
@@ -46,14 +59,17 @@ export const TripModal: React.FC<TripModalProps> = ({
       setExitDate(initialTrip.exitDate)
       setTitle(initialTrip.title || '')
       setNotes(initialTrip.notes || '')
+      const saved = awayPlaces(initialTrip.places, home)
+      setPlaces(saved.length ? saved : [EMPTY_PLACE])
       setIsPlanned(Boolean(initialTrip.isPlanned))
       setIsOngoing(Boolean(initialTrip.ongoing))
     } else {
-      const today = new Date().toISOString().slice(0, 10)
+      const today = toDateString(new Date())
       setEntryDate(today)
       setExitDate(today)
       setTitle('')
       setNotes('')
+      setPlaces([EMPTY_PLACE])
       setIsPlanned(false)
       setIsOngoing(false)
     }
@@ -65,13 +81,13 @@ export const TripModal: React.FC<TripModalProps> = ({
   // Close on Escape key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape' && isOpen && !isCovered) {
         onClose()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, onClose])
+  }, [isOpen, isCovered, onClose])
 
   // Live simulation & calculation memoization (zero UI freeze)
   const effectiveExit = isOngoing ? (entryDate > todayStr ? entryDate : todayStr) : exitDate
@@ -87,6 +103,9 @@ export const TripModal: React.FC<TripModalProps> = ({
   }, [isResidentMode, isDateOrderValid, existingTrips, entryDate, effectiveExit, initialTrip?.id])
 
   if (!isOpen) return null
+
+  const updatePlace = (index: number, changes: Partial<TripPlace>) =>
+    setPlaces((prev) => prev.map((p, i) => (i === index ? { ...p, ...changes } : p)))
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -110,6 +129,7 @@ export const TripModal: React.FC<TripModalProps> = ({
       exitDate: effectiveExit,
       title: title.trim() || undefined,
       notes: notes.trim() || undefined,
+      places: sanitizePlaces(places),
       isPlanned: isOngoing ? false : isPlanned,
       ongoing: isOngoing,
     }
@@ -135,7 +155,7 @@ export const TripModal: React.FC<TripModalProps> = ({
     : t.modalNewTripTitle
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in">
       {/* Backdrop overlay for outside tap dismissal */}
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
 
@@ -156,16 +176,8 @@ export const TripModal: React.FC<TripModalProps> = ({
               </h3>
               <p className="text-xs text-slate-400 truncate">
                 {isResidentMode
-                  ? lang === 'uk'
-                    ? `Виїзд за межі країни проживання (${countryName})`
-                    : lang === 'de'
-                    ? `Auslandsaufenthalt außerhalb von ${countryName}`
-                    : lang === 'fr'
-                    ? `Absence hors de ${countryName}`
-                    : lang === 'pl'
-                    ? `Wyjazd poza ${countryName}`
-                    : `Absence outside home country (${countryName})`
-                  : 'Schengen Area stay duration'}
+                  ? t.absenceSubtitle(countryName)
+                  : t.staySubtitle}
               </p>
             </div>
           </div>
@@ -173,7 +185,8 @@ export const TripModal: React.FC<TripModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition-colors shrink-0 ml-2"
+            aria-label={t.mapClose}
+            className="w-11 h-11 -mr-2 flex items-center justify-center text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition-colors shrink-0 ml-2"
           >
             <X className="w-5 h-5" />
           </button>
@@ -189,19 +202,11 @@ export const TripModal: React.FC<TripModalProps> = ({
           )}
 
           {/* Dates row: side-by-side (2 columns) on all screens */}
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
+          <div className="grid grid-cols-2 items-end gap-2.5 sm:gap-3.5">
             <div className="min-w-0">
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5 flex items-center min-h-[20px] truncate">
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5 flex items-center min-h-[20px]">
                 {isResidentMode
-                  ? lang === 'uk'
-                    ? 'Дата виїзду'
-                    : lang === 'de'
-                    ? 'Abreisedatum'
-                    : lang === 'fr'
-                    ? 'Date de départ'
-                    : lang === 'pl'
-                    ? 'Data wyjazdu'
-                    : 'Departure Date'
+                  ? t.departureDateLabel
                   : t.entryDateLabel}
               </label>
               <input
@@ -209,25 +214,17 @@ export const TripModal: React.FC<TripModalProps> = ({
                 required
                 value={entryDate}
                 onChange={(e) => setEntryDate(e.target.value)}
-                className="w-full min-w-0 max-w-full block h-11 bg-slate-950 border border-slate-700 rounded-xl px-2.5 sm:px-3 text-xs sm:text-sm text-slate-100 focus:outline-none focus:border-blue-500 transition-colors"
+                className="w-full min-w-0 max-w-full block h-11 bg-slate-950 border border-slate-700 rounded-xl px-2 sm:px-3 text-base sm:text-sm text-slate-100 focus:outline-none focus:border-blue-500 transition-colors"
               />
             </div>
 
             <div className="min-w-0">
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5 flex items-center min-h-[20px] truncate">
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5 flex items-center min-h-[20px]">
                 {isResidentMode
-                  ? lang === 'uk'
-                    ? 'Дата повернення'
-                    : lang === 'de'
-                    ? 'Rückreisedatum'
-                    : lang === 'fr'
-                    ? 'Date de retour'
-                    : lang === 'pl'
-                    ? 'Data powrotu'
-                    : 'Return Date'
+                  ? t.returnDateLabel
                   : t.exitDateLabel}
                 {isOngoing && (
-                  <span className="text-[10px] text-emerald-400 ml-1.5 font-normal shrink-0">
+                  <span className="text-[11px] text-emerald-400 ml-1.5 font-normal shrink-0">
                     ({t.ongoingTripBadge})
                   </span>
                 )}
@@ -235,8 +232,8 @@ export const TripModal: React.FC<TripModalProps> = ({
               {isOngoing ? (
                 <div className="w-full min-w-0 max-w-full flex items-center justify-between h-11 bg-emerald-950/20 border border-emerald-500/30 rounded-xl px-2.5 sm:px-3 text-xs text-emerald-300">
                   <span className="truncate">{todayStr}</span>
-                  <span className="px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shrink-0">
-                    Live
+                  <span className="px-1.5 sm:px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shrink-0">
+                    {t.todayBtn}
                   </span>
                 </div>
               ) : (
@@ -245,7 +242,7 @@ export const TripModal: React.FC<TripModalProps> = ({
                   required
                   value={exitDate}
                   onChange={(e) => setExitDate(e.target.value)}
-                  className="w-full min-w-0 max-w-full block h-11 bg-slate-950 border border-slate-700 rounded-xl px-2.5 sm:px-3 text-xs sm:text-sm text-slate-100 focus:outline-none focus:border-blue-500 transition-colors"
+                  className="w-full min-w-0 max-w-full block h-11 bg-slate-950 border border-slate-700 rounded-xl px-2 sm:px-3 text-base sm:text-sm text-slate-100 focus:outline-none focus:border-blue-500 transition-colors"
                 />
               )}
             </div>
@@ -257,18 +254,8 @@ export const TripModal: React.FC<TripModalProps> = ({
               <span className="text-slate-400 flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5 text-blue-400 shrink-0" />
                 {isResidentMode
-                  ? lang === 'uk'
-                    ? 'Термін відсутності:'
-                    : lang === 'de'
-                    ? 'Abwesenheitsdauer:'
-                    : lang === 'fr'
-                    ? 'Durée de l\'absence :'
-                    : lang === 'pl'
-                    ? 'Czas nieobecności:'
-                    : 'Absence duration:'
-                  : lang === 'uk'
-                  ? 'Тривалість перебування:'
-                  : 'Stay duration:'}
+                  ? t.absenceDurationLabel
+                  : t.stayDurationLabel}
               </span>
               <span className="font-bold text-slate-100 flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-blue-500/15 border border-blue-500/30 text-blue-300">
                 <Check className="w-3 h-3 text-emerald-400" />
@@ -283,21 +270,11 @@ export const TripModal: React.FC<TripModalProps> = ({
               <div className="flex items-center gap-2 font-bold text-amber-300">
                 <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
                 <span>
-                  {lang === 'uk'
-                    ? 'Увага: виїзд триває понад 6 місяців (183 днів)!'
-                    : lang === 'de'
-                    ? 'Achtung: Einzelabwesenheit überschreitet 6 Monate (183 Tage)!'
-                    : lang === 'fr'
-                    ? 'Attention : le séjour dépasse 6 mois consécutifs (183 jours) !'
-                    : lang === 'pl'
-                    ? 'Uwaga: wyjazd trwa dłużej niż 6 miesięcy (183 dni)!'
-                    : 'Warning: Single absence exceeds 6 continuous months (183 days)!'}
+                  {t.absenceTooLong}
                 </span>
               </div>
               <p className="text-[11px] text-amber-300/80 leading-relaxed">
-                {lang === 'uk'
-                  ? 'Безперервна відсутність понад 6 місяців поспіль може поставити під загрозу статус ПМП ЄС (Директива 2003/109/EC) або національну посвідку на проживання.'
-                  : 'Continuous absence exceeding 6 consecutive months can jeopardize EU long-term residency status (Directive 2003/109/EC).'}
+                {t.absenceTooLongDesc}
               </p>
             </div>
           )}
@@ -314,6 +291,77 @@ export const TripModal: React.FC<TripModalProps> = ({
             </div>
           )}
 
+          {/* Home belongs to the profile and is changed there */}
+          <div className="flex items-center gap-2 px-3 min-h-[44px] bg-slate-950/60 border border-slate-800 rounded-xl text-xs min-w-0">
+            <Home className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+            <span className="font-semibold text-slate-300 shrink-0">{t.homeFrom}</span>
+            {home && <span className="min-w-0 truncate text-slate-100">{formatPlaces([home], lang)}</span>}
+            {!isResidentMode && (
+              <button
+                type="button"
+                onClick={onEditHome}
+                className="ml-auto min-h-[44px] px-2 font-semibold text-blue-400 hover:text-blue-300 shrink-0"
+              >
+                {home ? t.homeChange : t.homeChoose}
+              </button>
+            )}
+          </div>
+
+          {/* Countries & cities */}
+          <fieldset className="min-w-0" data-places>
+            <legend className="text-xs font-semibold text-slate-300 mb-1.5 flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+              {t.placesLabel}
+            </legend>
+            <div className="space-y-2">
+              {places.map((place, index) => (
+                <div key={index} className="flex items-center gap-2">
+                  <div className="flex-1 min-w-0 grid grid-cols-2 gap-2">
+                    <CountrySelect
+                      value={place.country}
+                      lang={lang}
+                      t={t}
+                      schengenOnly={!isResidentMode}
+                      excludeCode={home?.country}
+                      onChange={(country) => updatePlace(index, { country })}
+                    />
+                    <input
+                      type="text"
+                      maxLength={60}
+                      disabled={!place.country}
+                      placeholder={t.cityPlaceholder}
+                      aria-label={t.cityPlaceholder}
+                      value={place.city || ''}
+                      onChange={(e) => updatePlace(index, { city: e.target.value })}
+                      className="w-full min-w-0 h-11 bg-slate-950 border border-slate-700 rounded-xl px-3 text-base sm:text-sm text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-blue-500 transition-colors disabled:opacity-50"
+                    />
+                  </div>
+                  {places.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setPlaces((prev) => prev.filter((_, i) => i !== index))}
+                      aria-label={t.removePlaceBtn}
+                      title={t.removePlaceBtn}
+                      className="w-9 h-11 flex items-center justify-center text-slate-400 hover:text-rose-400 rounded-xl hover:bg-slate-800 transition-colors shrink-0"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+            {places.length < MAX_TRIP_PLACES && places[places.length - 1].country && (
+              <button
+                type="button"
+                onClick={() => setPlaces((prev) => [...prev, { country: prev[prev.length - 1].country, city: '' }])}
+                className="mt-1 min-h-[44px] flex items-center gap-1.5 text-xs font-semibold text-blue-400 hover:text-blue-300 transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                {t.addPlaceBtn}
+              </button>
+            )}
+          </fieldset>
+
           {/* Title */}
           <div>
             <label className="block text-xs font-semibold text-slate-300 mb-1.5">
@@ -323,9 +371,7 @@ export const TripModal: React.FC<TripModalProps> = ({
               type="text"
               placeholder={
                 isResidentMode
-                  ? lang === 'uk'
-                    ? 'Наприклад: Німеччина (Берлін), Відпустка в Римі'
-                    : 'e.g. Germany visit, Vacation in Italy'
+                  ? t.absenceTitlePlaceholder
                   : t.titlePlaceholder
               }
               value={title}
@@ -385,9 +431,7 @@ export const TripModal: React.FC<TripModalProps> = ({
                 </span>
                 <span className="text-slate-400 text-[11px] block mt-0.5">
                   {isResidentMode
-                    ? lang === 'uk'
-                      ? 'Дозволяє змоделювати вплив виїзду на 183 дні податкового резидентства'
-                      : 'Forecasts impact on 183-day tax residency without affecting historical records'
+                    ? t.plannedAbsenceHint
                     : t.plannedCheckboxSubtitle}
                 </span>
               </div>
@@ -420,30 +464,14 @@ export const TripModal: React.FC<TripModalProps> = ({
               <>
                 <RefreshCw className="w-4 h-4 animate-spin text-white" />
                 <span>
-                  {lang === 'uk'
-                    ? 'Збереження...'
-                    : lang === 'de'
-                    ? 'Speichern...'
-                    : lang === 'fr'
-                    ? 'Enregistrement...'
-                    : lang === 'pl'
-                    ? 'Zapisywanie...'
-                    : 'Saving...'}
+                  {t.savingText}
                 </span>
               </>
             ) : isSavedSuccess ? (
               <>
                 <Check className="w-4 h-4 text-white" />
                 <span>
-                  {lang === 'uk'
-                    ? 'Збережено!'
-                    : lang === 'de'
-                    ? 'Gespeichert!'
-                    : lang === 'fr'
-                    ? 'Enregistré !'
-                    : lang === 'pl'
-                    ? 'Zapisano!'
-                    : 'Saved!'}
+                  {t.savedText}
                 </span>
               </>
             ) : (

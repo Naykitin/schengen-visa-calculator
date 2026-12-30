@@ -2,6 +2,7 @@ import React from 'react'
 import {
   CalendarDays,
   Edit2,
+  MapPin,
   Plane,
   Plus,
   Trash2,
@@ -11,6 +12,8 @@ import type { Trip } from '../lib/schengen'
 import type { Language, TranslationDictionary } from '../lib/i18n'
 import { getDateLocale } from '../lib/i18n'
 import { getTripDuration } from '../lib/schengen'
+import type { TripPlace } from '../lib/countries'
+import { awayPlaces, formatPlaces } from '../lib/countries'
 import { format, parseISO } from 'date-fns'
 
 interface TripListProps {
@@ -18,7 +21,7 @@ interface TripListProps {
   lang: Language
   t: TranslationDictionary
   isResidentMode?: boolean
-  countryName?: string
+  home?: TripPlace
   onAddTrip: () => void
   onEditTrip: (trip: Trip) => void
   onDeleteTrip: (tripId: string) => void
@@ -31,7 +34,7 @@ export const TripList: React.FC<TripListProps> = ({
   lang,
   t,
   isResidentMode = false,
-  countryName = 'Spain',
+  home,
   onAddTrip,
   onEditTrip,
   onDeleteTrip,
@@ -91,7 +94,7 @@ export const TripList: React.FC<TripListProps> = ({
 
         <button
           onClick={onAddTrip}
-          className="text-xs text-blue-400 hover:text-blue-300 font-semibold flex items-center gap-1 active:scale-95 transition-all py-1 px-2"
+          className="text-xs text-blue-400 hover:text-blue-300 font-semibold flex items-center gap-1 active:scale-95 transition-all min-h-[44px] px-2"
         >
           <Plus className="w-3.5 h-3.5" />
           {isResidentMode ? t.logAbroadTripBtn : t.addTrip}
@@ -105,6 +108,7 @@ export const TripList: React.FC<TripListProps> = ({
           const formattedExit = trip.ongoing
             ? t.presentDate
             : format(parseISO(trip.exitDate), 'd MMM yyyy', { locale: dateLocale })
+          const placesText = formatPlaces(awayPlaces(trip.places, home), lang)
           const isSingleDay = !trip.ongoing && trip.entryDate === trip.exitDate
 
           return (
@@ -137,15 +141,15 @@ export const TripList: React.FC<TripListProps> = ({
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <h4 className="text-sm font-bold text-slate-100">
-                        {trip.title || (isResidentMode ? `Trip outside ${countryName}` : lang === 'uk' ? 'Поїздка в Шенген' : 'Schengen Trip')}
+                        {trip.title || (isResidentMode ? t.defaultAbsenceTitle : t.defaultTripTitle)}
                       </h4>
                       {trip.ongoing ? (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5 shadow-sm">
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5 shadow-sm">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping inline-block" />
                           {t.ongoingTripBadge}
                         </span>
                       ) : trip.isPlanned ? (
-                        <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                        <span className="text-[11px] font-semibold uppercase px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
                           {t.plannedBadge}
                         </span>
                       ) : null}
@@ -157,6 +161,13 @@ export const TripList: React.FC<TripListProps> = ({
                         {isSingleDay ? formattedEntry : `${formattedEntry} — ${formattedExit}`}
                       </span>
                     </div>
+
+                    {placesText && (
+                      <div className="flex items-start gap-2 text-xs text-slate-300 mt-1">
+                        <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5" />
+                        <span className="break-words min-w-0">{placesText}</span>
+                      </div>
+                    )}
 
                     {trip.notes && (
                       <p className="text-[11px] text-slate-400 mt-1 line-clamp-1 italic">
@@ -177,33 +188,34 @@ export const TripList: React.FC<TripListProps> = ({
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-1.5 opacity-90 group-hover:opacity-100 transition-opacity">
-                    {trip.ongoing && onEndOngoingTrip && (
-                      <button
-                        onClick={() => onEndOngoingTrip(trip.id)}
-                        className="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold px-2.5 py-1 rounded-xl shadow-md shadow-emerald-600/30 active:scale-95 transition-all"
-                        title={isResidentMode ? t.returnedTodayBtn : t.departedSchengenTodayBtn}
-                      >
-                        {isResidentMode ? t.returnedTodayBtn : t.departedSchengenTodayBtn}
-                      </button>
-                    )}
+                  <div className="flex items-center -mr-2 -mb-2 opacity-90 group-hover:opacity-100 transition-opacity">
                     <button
                       onClick={() => onEditTrip(trip)}
-                      className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-700/80 transition-colors"
+                      className="w-11 h-11 flex items-center justify-center text-slate-400 hover:text-white rounded-lg hover:bg-slate-700/80 transition-colors"
                       title={t.editTrip}
+                      aria-label={t.editTrip}
                     >
-                      <Edit2 className="w-3.5 h-3.5" />
+                      <Edit2 className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => onDeleteTrip(trip.id)}
-                      className="p-1.5 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-slate-700/80 transition-colors"
+                      className="w-11 h-11 flex items-center justify-center text-slate-400 hover:text-rose-400 rounded-lg hover:bg-slate-700/80 transition-colors"
                       title={t.deleteTrip}
+                      aria-label={t.deleteTrip}
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
               </div>
+              {trip.ongoing && onEndOngoingTrip && (
+                <button
+                  onClick={() => onEndOngoingTrip(trip.id)}
+                  className="mt-3 w-full min-h-[44px] flex items-center justify-center bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold px-3 rounded-xl active:scale-95 transition-all"
+                >
+                  {home ? t.returnedTodayBtn : t.departedSchengenTodayBtn}
+                </button>
+              )}
             </div>
           )
         })}

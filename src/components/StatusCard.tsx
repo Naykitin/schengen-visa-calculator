@@ -14,7 +14,11 @@ import {
   X,
 } from 'lucide-react'
 import type { SchengenSummary, Trip } from '../lib/schengen'
-import { getTripDuration } from '../lib/schengen'
+import { getTripDuration, lastLegalDay, toDateString } from '../lib/schengen'
+import { calendarFile } from '../lib/calendarFile'
+import { shareOrDownload } from '../lib/files'
+import { countryName } from '../lib/countries'
+import type { TripPlace } from '../lib/countries'
 import type { Language, TranslationDictionary } from '../lib/i18n'
 import { getDateLocale } from '../lib/i18n'
 import type { Profile } from '../lib/storage'
@@ -33,7 +37,7 @@ interface StatusCardProps {
   onResetReferenceDate: () => void
   onToggleProfileMode?: () => void
   onUpdateCountry?: (countryCode: string) => void
-  onStartOngoingTrip?: (entryDate: string, title: string, notes: string) => void
+  onStartOngoingTrip?: (entryDate: string, title: string, notes: string, places?: TripPlace[]) => void
   onEndOngoingTrip?: (tripId: string, returnDate?: string) => void
   onEditTrip?: (trip: Trip) => void
 }
@@ -56,7 +60,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({
   const [isStartOngoingModalOpen, setIsStartOngoingModalOpen] = useState(false)
   const [isPickReturnModalOpen, setIsPickReturnModalOpen] = useState(false)
 
-  const isToday = referenceDate === new Date().toISOString().slice(0, 10)
+  const isToday = referenceDate === toDateString(new Date())
   const dateLocale = getDateLocale(lang)
   const formattedRefDate = format(parseISO(referenceDate), 'd MMMM yyyy', { locale: dateLocale })
 
@@ -75,6 +79,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({
 
   const isResidentMode = activeProfile.mode === 'eu_resident'
   const countryObj = EU_COUNTRIES.find((c) => c.code === (activeProfile.country || 'ES')) || EU_COUNTRIES[0]
+  const homeName = countryName(countryObj.code, lang)
 
   // Top-level hooks (must never be called conditionally)
   const resSummary = useMemo(
@@ -118,18 +123,15 @@ export const StatusCard: React.FC<StatusCardProps> = ({
             <select
               value={activeProfile.country || 'ES'}
               onChange={(e) => onUpdateCountry?.(e.target.value)}
-              className="bg-slate-950/90 border border-emerald-500/40 hover:border-emerald-400 text-emerald-300 text-xs font-bold rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer transition-all shadow-sm"
+              className="bg-slate-950/90 border border-emerald-500/40 hover:border-emerald-400 text-emerald-300 text-base sm:text-xs font-bold rounded-xl px-2.5 min-h-[44px] sm:min-h-[36px] focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer transition-all shadow-sm"
               title={t.homeCountryLabel}
             >
               {EU_COUNTRIES.map((c) => (
                 <option key={c.code} value={c.code} className="bg-slate-900 text-slate-200">
-                  {c.flag} {c.name} ({c.code})
+                  {c.flag} {countryName(c.code, lang)}
                 </option>
               ))}
             </select>
-            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 whitespace-nowrap">
-              Pan-European 183d
-            </span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -138,8 +140,8 @@ export const StatusCard: React.FC<StatusCardProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedYear((y) => y - 1)}
-                className="p-1 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800"
-                title="Previous Year"
+                className="w-11 h-11 flex items-center justify-center text-slate-400 hover:text-white rounded-lg hover:bg-slate-800"
+                title={t.previousBtn} aria-label={t.previousBtn}
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
@@ -149,8 +151,8 @@ export const StatusCard: React.FC<StatusCardProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedYear((y) => y + 1)}
-                className="p-1 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800"
-                title="Next Year"
+                className="w-11 h-11 flex items-center justify-center text-slate-400 hover:text-white rounded-lg hover:bg-slate-800"
+                title={t.nextBtn} aria-label={t.nextBtn}
               >
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
@@ -160,8 +162,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({
               <button
                 type="button"
                 onClick={onToggleProfileMode}
-                className="text-[11px] text-blue-400 hover:text-blue-300 underline underline-offset-2 ml-1"
-                title="Switch mode"
+                className="text-[11px] text-blue-400 hover:text-blue-300 underline underline-offset-2 ml-1 min-h-[44px]"
               >
                 {t.switchToSchengenBtn}
               </button>
@@ -172,7 +173,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({
         {/* Live Active Trip Abroad Banner or Quick Departure Launcher */}
         {ongoingTrip ? (
           <div className="mb-4 p-4 rounded-2xl bg-gradient-to-r from-emerald-950/70 via-slate-900 to-emerald-950/40 border border-emerald-500/40 shadow-lg shadow-emerald-500/10">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center xl:flex-col xl:items-stretch justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <span className="flex h-2.5 w-2.5 relative">
@@ -200,15 +201,15 @@ export const StatusCard: React.FC<StatusCardProps> = ({
                 <button
                   type="button"
                   onClick={() => onEndOngoingTrip?.(ongoingTrip.id)}
-                  className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-lg shadow-emerald-600/30 active:scale-95 transition-all"
+                  className="flex-1 sm:flex-none xl:flex-1 flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3.5 min-h-[44px] rounded-xl shadow-lg shadow-emerald-600/30 active:scale-95 transition-all"
                 >
                   {t.returnedTodayBtn}
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsPickReturnModalOpen(true)}
-                  className="p-2 text-slate-300 hover:text-white rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-xs font-medium transition-colors"
-                  title={t.pickReturnDateBtn}
+                  className="w-11 h-11 flex items-center justify-center text-slate-300 hover:text-white rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-xs font-medium transition-colors"
+                  title={t.pickReturnDateBtn} aria-label={t.pickReturnDateBtn}
                 >
                   <CalendarIcon className="w-4 h-4" />
                 </button>
@@ -216,8 +217,8 @@ export const StatusCard: React.FC<StatusCardProps> = ({
                   <button
                     type="button"
                     onClick={() => onEditTrip(ongoingTrip)}
-                    className="p-2 text-slate-400 hover:text-white rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-xs transition-colors"
-                    title={t.editTrip}
+                    className="w-11 h-11 flex items-center justify-center text-slate-400 hover:text-white rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-xs transition-colors"
+                    title={t.editTrip} aria-label={t.editTrip}
                   >
                     <Edit2 className="w-4 h-4" />
                   </button>
@@ -246,7 +247,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({
                 </div>
               </div>
               <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-xl border border-emerald-500/20 group-hover:bg-emerald-500 group-hover:text-white transition-all shrink-0 ml-2">
-                + {lang === 'uk' ? 'Виїхати' : 'Start'}
+                + {t.startBtn}
               </span>
             </button>
           </div>
@@ -259,7 +260,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({
             <div className="text-xs">
               <p className="font-bold text-amber-300">{t.singleTripViolationAlert}</p>
               <p className="text-amber-200/80 mt-0.5">
-                Longest absence: {resSummary.longestSingleTripDays} consecutive days.
+                {t.longestAbsence(resSummary.longestSingleTripDays)}
               </p>
             </div>
           </div>
@@ -270,7 +271,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({
           {/* Days in Home Country */}
           <div className="bg-slate-950/60 border border-slate-800/80 rounded-2xl p-4 flex flex-col justify-between">
             <div className="flex items-center justify-between text-slate-400 text-xs">
-              <span>{t.daysInCountry(countryObj.name)}</span>
+              <span>{t.daysInCountry(homeName)}</span>
               <Home className="w-4 h-4 text-emerald-400" />
             </div>
             <div className="my-2">
@@ -285,7 +286,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({
               {resSummary.isTaxResidentSecured ? (
                 <span className="text-emerald-400 font-semibold flex items-center gap-1">
                   <ShieldCheck className="w-3.5 h-3.5 inline" />
-                  {t.taxRequirementMet(resSummary.taxTargetDays, countryObj.name)}
+                  {t.taxRequirementMet(resSummary.taxTargetDays, homeName)}
                 </span>
               ) : (
                 <span className="text-amber-400 font-medium">
@@ -324,9 +325,9 @@ export const StatusCard: React.FC<StatusCardProps> = ({
         {/* 183-Day Tax Milestone Progress Bar */}
         <div className="mt-4">
           <div className="flex justify-between items-center text-[11px] text-slate-400 mb-1.5 font-medium">
-            <span>{t.taxMilestone183} (Target: {resSummary.taxTargetDays} days)</span>
+            <span>{t.taxMilestone183}</span>
             <span className={resSummary.isTaxResidentSecured ? 'text-emerald-400 font-bold' : 'text-slate-300'}>
-              {resSummary.daysInside} / {resSummary.taxTargetDays} days ({taxProgressPercent}%)
+              {resSummary.daysInside} / {resSummary.taxTargetDays} ({taxProgressPercent}%)
             </span>
           </div>
           <div className="w-full bg-slate-800/80 h-3 rounded-full overflow-hidden p-0.5 border border-slate-700/50">
@@ -358,7 +359,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({
                 : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
             }`}
           >
-            {permSummary.has5YearOverstay ? 'Exceeded' : 'Healthy'}
+            {permSummary.has5YearOverstay ? t.exceededBadge : t.healthyBadge}
           </span>
         </div>
         {/* Modals for Live Trip Tracking */}
@@ -369,7 +370,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({
           lang={lang}
           t={t}
           onClose={() => setIsStartOngoingModalOpen(false)}
-          onStart={(entryDate, title, notes) => onStartOngoingTrip?.(entryDate, title, notes)}
+          onStart={(entryDate, title, notes, places) => onStartOngoingTrip?.(entryDate, title, notes, places)}
         />
 
         <PickReturnDateModal
@@ -389,6 +390,22 @@ export const StatusCard: React.FC<StatusCardProps> = ({
   // SCHENGEN VISITOR (90/180) VIEW
   // =========================================================================
   const percentUsed = Math.min(100, Math.round((summary.daysUsedInWindow / 90) * 100))
+
+  const leaveDate = lastLegalDay(summary)
+  const daysToLeave = leaveDate ? getTripDuration(referenceDate, leaveDate) - 1 : 0
+  const leaveText = leaveDate ? format(parseISO(leaveDate), 'd MMMM yyyy', { locale: dateLocale }) : ''
+  // A trip that already ends in time needs no warning
+  const isLeavingInTime = Boolean(
+    leaveDate && summary.currentTrip && !summary.currentTrip.ongoing && summary.currentTrip.exitDate <= leaveDate
+  )
+  const isLeaveUrgent = daysToLeave <= 10 && !isLeavingInTime
+  const handleRemind = () => {
+    if (!leaveDate) return
+    const title = `Naymad: ${activeProfile.home ? t.returnBy(leaveText) : t.leaveBy(leaveText)}`
+    // Only reminders that are still ahead
+    const reminders = [10, 3, 1].filter((days) => days < daysToLeave || days === 1)
+    shareOrDownload(calendarFile([{ id: `leave-${activeProfile.id}`, title, start: leaveDate, end: leaveDate, reminders }], 'naymad-reminder.ics'))
+  }
 
   let statusBadgeColor = 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
   let gaugeColor = 'from-blue-500 to-indigo-500'
@@ -415,7 +432,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({
           {!isToday && (
             <button
               onClick={onResetReferenceDate}
-              className="text-[11px] text-blue-400 hover:text-blue-300 underline underline-offset-2 ml-1"
+              className="text-[11px] text-blue-400 hover:text-blue-300 underline underline-offset-2 ml-1 min-h-[44px]"
             >
               {t.resetToday}
             </button>
@@ -427,15 +444,14 @@ export const StatusCard: React.FC<StatusCardProps> = ({
             type="date"
             value={referenceDate}
             onChange={(e) => e.target.value && onReferenceDateChange(e.target.value)}
-            className="bg-slate-800/80 border border-slate-700 text-slate-200 text-xs rounded-xl px-2.5 py-1 focus:outline-none focus:border-blue-500 transition-colors"
+            className="bg-slate-800/80 border border-slate-700 text-slate-200 text-base sm:text-xs rounded-xl px-2.5 min-h-[44px] sm:min-h-[36px] focus:outline-none focus:border-blue-500 transition-colors"
           />
 
           {onToggleProfileMode && (
             <button
               type="button"
               onClick={onToggleProfileMode}
-              className="text-[11px] text-emerald-400 hover:text-emerald-300 underline underline-offset-2 ml-1"
-              title="Switch mode"
+              className="text-[11px] text-emerald-400 hover:text-emerald-300 underline underline-offset-2 ml-1 min-h-[44px]"
             >
               {t.switchToResidentBtn}
             </button>
@@ -446,7 +462,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({
       {/* Live Active Schengen Stay Banner or Quick Entry Launcher */}
       {ongoingTrip ? (
         <div className="mb-4 p-4 rounded-2xl bg-gradient-to-r from-blue-950/70 via-slate-900 to-indigo-950/40 border border-blue-500/40 shadow-lg shadow-blue-500/10">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center xl:flex-col xl:items-stretch justify-between gap-3">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <span className="flex h-2.5 w-2.5 relative">
@@ -474,15 +490,15 @@ export const StatusCard: React.FC<StatusCardProps> = ({
               <button
                 type="button"
                 onClick={() => onEndOngoingTrip?.(ongoingTrip.id)}
-                className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-lg shadow-blue-600/30 active:scale-95 transition-all"
+                className="flex-1 sm:flex-none xl:flex-1 flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3.5 min-h-[44px] rounded-xl shadow-lg shadow-blue-600/30 active:scale-95 transition-all"
               >
-                {t.departedSchengenTodayBtn}
+                {activeProfile.home ? t.returnedTodayBtn : t.departedSchengenTodayBtn}
               </button>
               <button
                 type="button"
                 onClick={() => setIsPickReturnModalOpen(true)}
-                className="p-2 text-slate-300 hover:text-white rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-xs font-medium transition-colors"
-                title={t.pickDepartureDateBtn}
+                className="w-11 h-11 flex items-center justify-center text-slate-300 hover:text-white rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-xs font-medium transition-colors"
+                title={t.pickDepartureDateBtn} aria-label={t.pickDepartureDateBtn}
               >
                 <CalendarIcon className="w-4 h-4" />
               </button>
@@ -490,8 +506,8 @@ export const StatusCard: React.FC<StatusCardProps> = ({
                 <button
                   type="button"
                   onClick={() => onEditTrip(ongoingTrip)}
-                  className="p-2 text-slate-400 hover:text-white rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-xs transition-colors"
-                  title={t.editTrip}
+                  className="w-11 h-11 flex items-center justify-center text-slate-400 hover:text-white rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-xs transition-colors"
+                  title={t.editTrip} aria-label={t.editTrip}
                 >
                   <Edit2 className="w-4 h-4" />
                 </button>
@@ -520,9 +536,33 @@ export const StatusCard: React.FC<StatusCardProps> = ({
               </div>
             </div>
             <span className="text-xs font-semibold text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded-xl border border-blue-500/20 group-hover:bg-blue-500 group-hover:text-white transition-all shrink-0 ml-2">
-              + {lang === 'uk' ? 'Вʼїхати' : 'Start'}
+              + {t.startBtn}
             </span>
           </button>
+        </div>
+      )}
+
+      {/* The date to be out by */}
+      {summary.currentlyInSchengen && (
+        <div
+          className={`mb-4 p-4 rounded-2xl border ${
+            isLeaveUrgent ? 'bg-amber-500/15 border-amber-500/40' : 'bg-slate-950/60 border-slate-800'
+          }`}
+        >
+          <p className={`text-sm font-bold ${isLeaveUrgent ? 'text-amber-200' : 'text-white'}`}>
+            {!leaveDate ? t.leaveOver : daysToLeave === 0 ? t.leaveToday : activeProfile.home ? t.returnBy(leaveText) : t.leaveBy(leaveText)}
+          </p>
+          {daysToLeave > 0 && <p className="text-xs text-slate-300 mt-1">{t.leaveDaysLeft(daysToLeave)}</p>}
+          {daysToLeave > 0 && isToday && (
+            <button
+              type="button"
+              onClick={handleRemind}
+              className="mt-2 min-h-[44px] w-full flex items-center justify-center gap-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-100 px-3 active:scale-95 transition-all"
+            >
+              <CalendarIcon className="w-4 h-4" />
+              {t.leaveRemindBtn}
+            </button>
+          )}
         </div>
       )}
 
@@ -540,9 +580,9 @@ export const StatusCard: React.FC<StatusCardProps> = ({
           </div>
           <button
             onClick={() => setIsOverstayDismissed(true)}
-            className="p-1 rounded-lg text-rose-400 hover:text-rose-100 hover:bg-rose-500/30 transition-colors shrink-0"
-            title="Dismiss"
-            aria-label="Close warning"
+            className="w-11 h-11 -m-2 flex items-center justify-center rounded-lg text-rose-400 hover:text-rose-100 hover:bg-rose-500/30 transition-colors shrink-0"
+            title={t.mapClose}
+            aria-label={t.mapClose}
           >
             <X className="w-4 h-4" />
           </button>
@@ -566,7 +606,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({
           <div className="text-[11px] text-slate-400">
             {summary.currentlyInSchengen ? (
               <span className="text-emerald-400 font-medium">
-                {t.continuousStayRemaining(summary.maxContinuousStayRemaining)}
+                {t.continuousStayRemaining(Math.max(0, summary.maxContinuousStayRemaining - 1)) /* the total includes today */}
               </span>
             ) : summary.daysRemainingToday > 0 ? (
               <span>{t.canEnterConsecutively(summary.maxContinuousStayRemaining)}</span>
@@ -660,7 +700,7 @@ export const StatusCard: React.FC<StatusCardProps> = ({
         lang={lang}
         t={t}
         onClose={() => setIsStartOngoingModalOpen(false)}
-        onStart={(entryDate, title, notes) => onStartOngoingTrip?.(entryDate, title, notes)}
+        onStart={(entryDate, title, notes, places) => onStartOngoingTrip?.(entryDate, title, notes, places)}
       />
 
       <PickReturnDateModal

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { generateSyncKey, buildPairingUrl } from '../sync'
+import { SYNC_KEY_PATTERN, buildPairingUrl, generateSyncKey, readSyncKey } from '../sync'
 
 describe('Cloudflare Sync Utilities', () => {
   it('generates valid sync key matching expected pattern', () => {
     const key = generateSyncKey()
     expect(key).toBeDefined()
-    expect(key.startsWith('vg_')).toBe(true)
-    expect(key.length).toBe(27) // 'vg_' + 24 hex characters
-    expect(/^[a-zA-Z0-9_-]{10,64}$/.test(key)).toBe(true)
+    expect(key.startsWith('nm_')).toBe(true)
+    expect(key.length).toBe(35) // 'nm_' + 32 hex characters
+    expect(SYNC_KEY_PATTERN.test(key)).toBe(true)
   })
 
   it('generates unique sync keys on consecutive calls', () => {
@@ -18,8 +18,12 @@ describe('Cloudflare Sync Utilities', () => {
 
   it('constructs correct pairing URL with token', () => {
     const key = 'vg_1234567890abcdef12345678'
-    const pairingUrl = buildPairingUrl(key)
-    expect(pairingUrl).toContain(`?sync=${key}`)
+    const pairingUrl = buildPairingUrl(key, 'https://example.com/')
+    // After "#", so that the browser never sends it
+    expect(pairingUrl).toBe(`https://example.com/#sync=${key}`)
+    expect(readSyncKey(pairingUrl)).toBe(key)
+    expect(readSyncKey(`https://example.com/?sync=${key}`)).toBe(key)
+    expect(readSyncKey(` ${key}\n`)).toBe(key)
   })
 
   it('validates sync key length and alphanumeric constraints', () => {
@@ -27,9 +31,8 @@ describe('Cloudflare Sync Utilities', () => {
     const shortKey = 'vg_123'
     const invalidCharKey = 'vg_840d1dd48cc4910feccd009b<script>'
 
-    const pattern = /^[a-zA-Z0-9_-]{10,64}$/
-    expect(pattern.test(validKey)).toBe(true)
-    expect(pattern.test(shortKey)).toBe(false)
-    expect(pattern.test(invalidCharKey)).toBe(false)
+    expect(SYNC_KEY_PATTERN.test(validKey)).toBe(true)
+    expect(SYNC_KEY_PATTERN.test(shortKey)).toBe(false)
+    expect(SYNC_KEY_PATTERN.test(invalidCharKey)).toBe(false)
   })
 })

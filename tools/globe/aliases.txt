@@ -1,0 +1,240 @@
+AT Vienna: Вена, Відень, Wien, Vienne, Wiedeń
+AT Salzburg: Зальцбург, Salzbourg
+AT Innsbruck: Інсбрук
+AT Graz: Грац
+AT Linz: Лінц
+BE Brussels: Брюссель, Brüssel, Bruxelles, Bruksela
+BE Antwerpen: Антверпен, Antwerp, Anvers, Antwerpia
+BE Brugge: Брюгге, Bruges, Brügge, Brugia
+BE Gent: Гент, Ghent, Gand, Gandawa
+BG Sofia: Софія
+BG Varna: Варна, Warna
+BG Burgas: Бургас
+BG Plovdiv: Пловдив, Płowdiw
+HR Zagreb: Загреб, Zagrzeb
+HR Split: Спліт
+HR Dubrovnik: Дубровник, Dubrownik
+HR Zadar: Задар
+HR Rijeka: Риека, Рієка
+HR Pula: Пула
+CZ Prague: Прага, Praha, Prag, Praga
+CZ Brno: Брно, Brünn
+CZ Ostrava: Острава, Ostrawa
+CZ Karlovy Vary: Карлові Вари, Karlsbad, Karlowe Wary, Carlsbad
+CZ Plzeň: Пльзень, Pilsen, Pilzno
+CZ Olomouc: Оломоуц, Ołomuniec
+DK Copenhagen: Копенгаген, København, Kopenhagen, Copenhague, Kopenhaga
+DK Aarhus: Орхус, Århus
+DK Odense: Оденсе
+EE Tallinn: Таллінн, Таллін
+EE Tartu: Тарту
+FI Helsinki: Хельсинки, Гельсінкі
+FI Tampere: Тампере
+FI Turku: Турку
+FI Rovaniemi: Рованіємі
+FR Paris: Париж, Paryż
+FR Nice: Ніцца, Nizza, Nicea
+FR Lyon: Ліон, Lyons
+FR Marseille: Марсель, Marsylia
+FR Bordeaux: Бордо
+FR Toulouse: Тулуза, Tuluza
+FR Strasbourg: Страсбург, Straßburg, Strasburg
+FR Cannes: Канни
+FR Nantes: Нант
+FR Lille: Лілль
+FR Montpellier: Монпельє
+DE Berlin: Берлін
+DE Munich: Мюнхен, München, Monachium
+DE Hamburg: Гамбург, Hambourg
+DE Köln: Кельн, Cologne, Kolonia
+DE Frankfurt am Main: Франкфурт, Франкфурт-на-Майні, Frankfurt, Francfort
+DE Stuttgart: Штутгарт
+DE Düsseldorf: Дюссельдорф
+DE Dresden: Дрезден, Dresde, Drezno
+DE Leipzig: Лейпциг, Lipsk
+DE Nuremberg: Нюрнберг, Nürnberg, Norymberga
+DE Hannover: Ганновер, Hanover, Hanovre
+DE Bremen: Бремен, Brême, Brema
+DE Dortmund: Дортмунд
+DE Essen: Ессен
+DE Bonn: Бонн
+DE Heidelberg: Гейдельберг
+GR Athens: Афіни, Athen, Athènes, Ateny, Athina
+GR Thessaloníki: Салоніки, Saloniki, Thessalonique
+GR Irákleion: Іракліон, Heraklion, Iraklio, Héraklion
+GR Ródos: Родос, Rhodes, Rhodos, Rodos
+GR Kérkyra: Корфу, Керкіра, Corfu, Korfu, Corfou
+HU Budapest: Будапешт, Budapeszt
+HU Debrecen: Дебрецен, Debreczyn
+IS Reykjavík: Рейк'явік, Reykjavik, Rejkiawik
+IT Rome: Рим, Roma, Rom, Rzym
+IT Milan: Мілан, Milano, Mailand, Mediolan
+IT Florence: Флоренція, Firenze, Florenz, Florencja
+IT Venice: Венеція, Venezia, Venedig, Venise, Wenecja
+IT Naples: Неаполь, Napoli, Neapel, Neapol
+IT Turin: Турин, Torino, Turyn
+IT Bologna: Болонья, Bologne, Bolonia
+IT Verona: Верона, Vérone, Werona
+IT Genoa: Генуя, Genova, Genua, Gênes
+IT Palermo: Палермо, Palerme
+IT Catania: Катанія, Catane
+IT Bari: Барі
+IT Pisa: Піза, Pise, Piza
+IT Bergamo: Бергамо
+IT L'Aquila: Л'Акуїла
+LV Riga: Рига, Ryga
+LT Vilnius: Вільнюс, Wilno, Wilna
+LT Kaunas: Каунас, Kowno
+LT Klaipėda: Клайпеда, Kłajpeda
+LU Luxembourg: Люксембург, Luxemburg, Luksemburg
+MT Valletta: Валлетта, La Valette, Valetta
+NL Amsterdam: Амстердам
+NL Rotterdam: Роттердам
+NL The Hague: Гаага, Den Haag, La Haye, Haga
+NL Utrecht: Утрехт
+NL Eindhoven: Эйндховен, Ейндговен
+NO Oslo: Осло
+NO Bergen: Берген
+NO Tromsø: Тромсе, Tromso
+NO Stavanger: Ставангер
+NO Trondheim: Тронхейм, Тронгейм
+PL Warsaw: Варшава, Warszawa, Warschau, Varsovie
+PL Kraków: Краков, Краків, Krakow, Krakau, Cracow, Cracovie
+PL Wrocław: Вроцлав, Breslau, Wroclaw
+PL Gdańsk: Гданськ, Danzig, Gdansk
+PL Poznań: Познань, Posen
+PL Łódź: Лодзь, Lodz
+PL Lublin: Люблін
+PL Katowice: Катовіце, Kattowitz
+PL Szczecin: Щецін, Stettin
+PL Rzeszów: Жешув, Ряшів
+PL Gdynia: Гдиня
+PL Zakopane: Закопане
+PL Przemyśl: Перемышль, Перемишль
+PT Lisbon: Лиссабон, Лісабон, Lisboa, Lissabon, Lisbonne, Lizbona
+PT Porto: Порту, Порто, Oporto
+PT Faro: Фару, Фаро
+PT Funchal: Фуншал
+PT Braga: Брага
+RO Bucharest: Бухарест, București, Bukarest, Bucarest, Bukareszt
+RO Cluj-Napoca: Клуж-Напока, Клуж, Cluj, Klausenburg
+RO Braşov: Брашов, Kronstadt, Brasov
+RO Constanţa: Констанца, Konstanza, Constanta, Konstanca
+RO Timişoara: Тімішоара, Timisoara, Temeswar
+SK Bratislava: Братислава, Pressburg, Bratysława
+SK Košice: Кошиці, Kosice, Kaschau, Koszyce
+SI Ljubljana: Любляна, Laibach, Lublana
+SI Maribor: Марибор
+ES Madrid: Мадрид, Madryt
+ES Barcelona: Барселона, Barcelone
+ES Valencia: Валенсія, Valence, Walencja
+ES Sevilla: Севілья, Seville, Séville, Sewilla
+ES Málaga: Малага
+ES Alicante: Аліканте
+ES Bilbao: Більбао
+ES Granada: Гранада, Grenade, Grenada
+ES Palma: Майорка, Пальма, Palma de Mallorca, Пальма-де-Майорка, Мальорка
+ES Zaragoza: Сарагоса, Saragossa, Saragosse
+ES Las Palmas de Gran Canaria: Лас-Пальмас, Las Palmas
+ES Santa Cruz de Tenerife: Тенерифе, Санта-Крус-де-Тенерифе, Tenerife, Teneriffa, Teneryfa
+ES Marbella: Марбелья
+SE Stockholm: Стокгольм, Sztokholm
+SE Göteborg: Гетеборг, Gothenburg
+SE Malmö: Мальме, Malmo
+CH Zürich: Цюрих, Zurich, Zurych
+CH Genève: Женева, Geneva, Genf, Genewa
+CH Basel: Базель, Bâle, Bazylea
+CH Bern: Берн, Berne, Berno
+CH Lausanne: Лозанна, Lozanna
+CH Luzern: Люцерн, Lucerne, Lucerna
+CH Lugano: Лугано
+IE Dublin: Дублін
+IE Cork: Корк
+GB London: Лондон, Londres, Londyn
+GB Edinburgh: Единбург, Édimbourg, Edynburg
+GB Manchester: Манчестер
+GB Liverpool: Ліверпуль
+GB Birmingham: Бірмінгем
+GB Glasgow: Глазго
+CY Nicosia: Нікосія, Nikosia, Nicosie, Nikozja
+CY Limassol: Лімассол, Limasol
+CY Larnaca: Ларнака, Larnaka
+CY Paphos: Пафос, Pafos
+UA Kyiv: Киев, Київ, Kiev, Kiew, Kijów
+UA Lviv: Львов, Львів, Lemberg, Lwów, Lwow
+UA Odesa: Одесса, Одеса, Odessa
+UA Kharkiv: Харьков, Харків, Charkiw, Charków
+UA Dnipro: Днепр, Дніпро
+UA Zaporizhzhya: Запорожье, Запоріжжя, Zaporizhia, Zaporizhya, Zaporizhzhia, Saporischschja, Zaporoże
+UA Vinnytsya: Винница, Вінниця, Vinnytsia, Winnica
+UA Ivano-Frankivsk: Івано-Франківськ, Iwano-Frankiwsk
+UA Uzhgorod: Ужгород, Uzhhorod, Użhorod
+UA Chernivtsi: Черновцы, Чернівці, Czernowitz, Czerniowce
+UA Ternopil: Тернополь, Тернопіль, Tarnopol
+UA Poltava: Полтава, Połtawa
+MD Chisinau: Кишинев, Кишинів, Chișinău, Kischinau, Kiszyniów
+RS Belgrade: Белград, Beograd, Belgrad
+RS Novi Sad: Нови Сад, Нові-Сад, Nowy Sad
+ME Podgorica: Подгориця
+ME Budva: Будва
+BA Sarajevo: Сараєво, Sarajewo
+MK Skopje: Скоп'є
+AL Tirana: Тирана
+TR Istanbul: Стамбул, Stambuł
+TR Ankara: Анкара
+TR Antalya: Анталія, Анталья
+TR İzmir: Ізмір, Izmir
+TR Bodrum: Бодрум
+GE Tbilisi: Тбілісі, Tiflis
+GE Batumi: Батумі
+AM Yerevan: Єреван, Eriwan, Erevan, Erywań
+AZ Baku: Баку, Bakou
+IL Jerusalem: Иерусалим, Єрусалим, Jérusalem, Jerozolima
+IL Tel Aviv: Тель-Авів, Tel Awiw
+EG Cairo: Каїр, Kairo, Le Caire, Kair
+EG Hurghada: Хургада, Hourghada
+EG Sharm el-Sheikh: Шарм-еш-Шейх, Шарм-ель-Шейх, Scharm El-Scheich, Charm el-Cheikh, Szarm el-Szejk
+MA Marrakesh: Марракеш, Marrakesch, Marrakech, Marrakesz
+MA Casablanca: Касабланка
+TN Tunis: Туніс
+AE Dubai: Дубай, Dubaï, Dubaj
+AE Abu Dhabi: Абу-Дабі, Abou Dabi, Abu Zabi
+QA Doha: Доха
+TH Bangkok: Бангкок
+TH Phuket: Пхукет
+VN Hanoi: Ханой, Hanoï, Hanoj
+VN Ho Chi Minh City: Хошимін, Ho-Chi-Minh-Stadt, Saigon, Сайгон
+SG Singapore: Сінгапур, Singapur, Singapour
+MY Kuala Lumpur: Куала-Лумпур
+ID Jakarta: Джакарта, Djakarta, Dżakarta
+ID Denpasar: Денпасар, Балі, Bali
+JP Tokyo: Токіо, Tokio
+JP Osaka: Осака
+JP Kyoto: Кіото, Kioto
+KR Seoul: Сеул, Séoul, Seul
+CN Beijing: Пекін, Peking, Pékin, Pekin
+CN Shanghai: Шанхай, Szanghaj
+IN New Delhi: Нью-Делі, Делі, Neu-Delhi, Nowe Delhi
+IN Mumbai: Мумбаї, Bombay, Mumbaj
+KZ Almaty: Алмати, Ałmaty
+UZ Tashkent: Ташкент, Taschkent, Tachkent, Taszkent
+US New York City: Нью-Йорк, New York, Nowy Jork, NYC
+US Los Angeles: Лос-Анджелес
+US Miami: Майами, Маямі
+US Chicago: Чикаго
+US San Francisco: Сан-Франциско
+US Washington: Вашингтон, Washington DC, Waszyngton
+US Las Vegas: Лас-Вегас
+US Boston: Бостон
+CA Toronto: Торонто
+CA Montréal: Монреаль, Montreal
+CA Vancouver: Ванкувер
+MX Mexico City: Мехіко, Mexiko-Stadt, Mexico, Meksyk
+MX Cancún: Канкун, Cancun
+BR Rio de Janeiro: Ріо-де-Жанейро, Ріо
+BR São Paulo: Сан-Паулу, Sao Paulo
+AR Buenos Aires: Буенос-Айрес
+CU Havana: Гавана, La Habana, Havanna, La Havane, Hawana
+ZA Cape Town: Кейптаун, Kapstadt, Le Cap, Kapsztad
+AU Sydney: Сідней
+AU Melbourne: Мельбурн

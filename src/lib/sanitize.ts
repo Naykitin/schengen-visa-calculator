@@ -3,28 +3,40 @@
  * Protects against XSS, Prototype Pollution, and malformed inputs
  */
 
+const ENTITIES: Record<string, string> = {
+  '&lt;': '<',
+  '&gt;': '>',
+  '&quot;': '"',
+  '&#39;': "'",
+  '&amp;': '&',
+}
+
 /**
- * Strips HTML tags and script elements from user-provided strings
+ * Restores text that older versions HTML-escaped on every backup import ("L&#39;Aquila", or
+ * "L&amp;#39;Aquila" after a second import)
+ */
+export function decodeEntities(text: string): string {
+  let current = text
+  for (let i = 0; i < 10; i++) {
+    const next = current.replace(/&(?:lt|gt|quot|#39|amp);/g, (entity) => ENTITIES[entity])
+    if (next === current) break
+    current = next
+  }
+  return current
+}
+
+/**
+ * Strips HTML tags and control characters from user-provided strings. The result is plain text, not
+ * HTML: React escapes it on render, so escaping here would show entities to the user.
  */
 export function sanitizeString(input: unknown, maxLength: number = 200): string {
   if (typeof input !== 'string') return ''
-  
-  // Strip control characters, script tags, and HTML brackets
-  const cleaned = input
-    .replace(/<[^>]*>/g, '') // remove HTML tags
-    .replace(/[<>"'&]/g, (char) => {
-      switch (char) {
-        case '<': return '&lt;'
-        case '>': return '&gt;'
-        case '"': return '&quot;'
-        case "'": return '&#39;'
-        case '&': return '&amp;'
-        default: return ''
-      }
-    })
-    .trim()
 
-  return cleaned.slice(0, maxLength)
+  return decodeEntities(input)
+    .replace(/<\/?[a-z!][^>]*>/gi, '') // HTML tags, but not "a < b"
+    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '') // control characters except tab and newline
+    .trim()
+    .slice(0, maxLength)
 }
 
 /**
